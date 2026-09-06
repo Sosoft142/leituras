@@ -895,12 +895,17 @@ body.com-teclado .app{padding-bottom:56vh;}
   transition:transform .12s ease;}
 .mcor:hover{transform:scale(1.12);}
 .mcor.sel{box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--ink);}
-.mcor.mini{width:16px; height:16px;}
+.mcor.mini{width:15px; height:15px;}
 .mcor.mini.sel{box-shadow:0 0 0 1.5px var(--card), 0 0 0 3px var(--ink-soft);}
 .mural-vazio{color:var(--ink-soft); margin:4px 0 0;}
 .mural-wall{column-width:158px; column-gap:11px;}
-.nota{break-inside:avoid; -webkit-column-break-inside:avoid; margin:0 0 11px; border:1px solid;
+/* ATENÇÃO: a classe .nota já existia para a linha de anotações de uma leitura,
+   e lá ela é display:flex. Sem reafirmar o bloco aqui, o post-it virava uma
+   linha e o texto era espremido contra os discos de cor. */
+.mural-wall .nota{display:block; break-inside:avoid; -webkit-column-break-inside:avoid;
+  margin:0 0 11px; border:1px solid; font-size:14px; color:var(--ink);
   border-radius:10px; padding:10px 11px 8px; box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.mural-wall .nota svg{margin-top:0; opacity:1;}
 .nota-amarelo{background:#FBF1C7; border-color:#E4CE83;}
 .nota-rosa{background:#F7DCE3; border-color:#E3AFBD;}
 .nota-azul{background:#D8E6F1; border-color:#A9C6DC;}
@@ -910,9 +915,21 @@ body.com-teclado .app{padding-bottom:56vh;}
 .nota-txt{font-size:14px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text;
   min-height:20px; color:#3a3220;}
 .nota-vazia{color:#8a806a; font-style:italic;}
-.nota-acoes{display:flex; align-items:center; justify-content:space-between; gap:8px;
+.nota-acoes{display:flex; align-items:center; justify-content:space-between; gap:6px;
   margin-top:9px; padding-top:7px; border-top:1px solid rgba(0,0,0,.09);}
-.nota-cores{display:flex; align-items:center; gap:5px; flex-wrap:wrap;}
+/* A cor da nota mora atrás de um botão: seis discos fixos em cada cartão
+   poluíam o mural inteiro por uma ação que quase nunca é usada. */
+.nota-pal{position:relative;}
+.nota-palbtn{display:inline-flex; align-items:center; gap:2px; padding:3px 5px 3px 4px;
+  border:1px solid transparent; border-radius:7px; background:none; cursor:pointer;
+  color:#7a5a2a; opacity:.62; line-height:0;}
+.nota-palbtn:hover, .nota-palbtn.on{opacity:1; border-color:rgba(0,0,0,.18); background:rgba(255,255,255,.4);}
+.nota-menu{position:absolute; bottom:calc(100% + 6px); left:-4px; z-index:6;
+  display:flex; align-items:center; gap:5px; padding:6px 7px;
+  background:var(--pop); border:1px solid var(--line); border-radius:9px;
+  box-shadow:0 10px 30px rgba(0,0,0,.22);}
+.app.dark .nota-palbtn{color:#cca65c;}
+.app.dark .nota-palbtn:hover, .app.dark .nota-palbtn.on{border-color:rgba(255,255,255,.22); background:rgba(0,0,0,.25);}
 .nota-del{color:#7a5a2a; opacity:.62;}
 .nota-del:hover{opacity:1; color:var(--wine-fg);}
 .nota-editando{cursor:auto;}
@@ -933,6 +950,63 @@ body.com-teclado .app{padding-bottom:56vh;}
 .app.dark .nota-del{color:#cca65c;}
 @media(max-width:620px){ .mural-wall{column-width:150px; column-gap:10px;} }
 @media(max-width:380px){ .mural-wall{column-width:130px;} }
+/* ---- Mural: link da nota ---- */
+.mural-linkwrap{display:flex; align-items:center; gap:7px; margin-top:8px;
+  border:1.5px solid var(--line); border-radius:10px; background:var(--input);
+  padding:0 11px; color:var(--ink-soft);}
+.mural-linkwrap.oculto{display:none;}
+.mural-linkwrap:focus-within{border-color:var(--wine-fg);}
+.mural-link{flex:1; min-width:0; border:0; background:none; color:var(--ink); font:inherit;
+  font-size:13.5px; padding:9px 0;}
+.mural-link:focus{outline:none;}
+.mural-link::placeholder{color:var(--faint);}
+[data-act="mural-linktoggle"].on{border-color:var(--wine-fg); color:var(--wine-fg);}
+.nota-link{display:flex; align-items:center; gap:5px; width:fit-content; max-width:100%;
+  box-sizing:border-box; margin-top:8px;
+  font-size:12px; line-height:1.3; color:#5c4a1e; text-decoration:none;
+  border:1px solid rgba(0,0,0,.14); border-radius:999px; padding:3px 9px 3px 7px;
+  background:rgba(255,255,255,.45);}
+.nota-link svg{flex:0 0 auto;}
+.nota-link span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.nota-link:hover{text-decoration:underline; border-color:rgba(0,0,0,.3);}
+.nota-linkedit-wrap{display:flex; align-items:center; gap:6px; margin-top:7px; color:var(--ink-soft);
+  border:1.5px solid var(--line); border-radius:8px; background:var(--input); padding:0 9px;}
+.nota-linkedit-wrap:focus-within{border-color:var(--wine-fg);}
+.nota-linkedit{flex:1; min-width:0; border:0; background:none; color:var(--ink); font:inherit;
+  font-size:12.5px; padding:7px 0;}
+.nota-linkedit:focus{outline:none;}
+.app.dark .nota-link{color:#e0d3b4; border-color:rgba(255,255,255,.18); background:rgba(0,0,0,.2);}
+.app.dark .nota-link:hover{border-color:rgba(255,255,255,.38);}
+/* ---- Etapas: subtarefas ---- */
+.echk-conta{display:inline-flex; align-items:center; gap:3px; margin-left:7px; flex:0 0 auto;
+  font-size:11px; font-weight:600; line-height:1; padding:2px 6px 2px 5px; border-radius:999px;
+  color:var(--ink-soft); background:var(--line); vertical-align:middle;}
+.echk-conta.full{color:#3F6A36; background:#E2EEDD;}
+.app.dark .echk-conta.full{color:#85b474; background:#2f3f29;}
+.echk{list-style:none; margin:7px 0 0; padding:0; display:flex; flex-direction:column; gap:5px;}
+.echk-i{display:flex; align-items:flex-start; gap:7px; font-size:12.5px; line-height:1.4;}
+.echk-b{flex:0 0 auto; width:16px; height:16px; margin-top:1px; padding:0; border-radius:5px;
+  border:1.5px solid var(--faint); background:var(--input); color:#fff; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;}
+.echk-b:hover{border-color:var(--wine-fg);}
+.echk-b.ok{background:var(--wine); border-color:var(--wine); color:var(--wine-fg);}
+.echk-b.ok svg{stroke:#fff;}
+.echk-t{color:var(--ink-soft); overflow-wrap:anywhere;}
+.echk-i.ok .echk-t{text-decoration:line-through; color:var(--faint);}
+.chk-ed{display:flex; flex-direction:column; gap:6px;}
+.chk-vazio{margin:0;}
+.chk-row{display:flex; align-items:center; gap:8px;}
+.chk-txt{flex:1; min-width:0; border:1.5px solid var(--line); border-radius:8px; background:var(--input);
+  color:var(--ink); font:inherit; font-size:13px; padding:7px 10px;}
+.chk-txt:focus{outline:none; border-color:var(--wine-fg);}
+.chk-txt.ok{color:var(--ink-soft); text-decoration:line-through;}
+.chk-del{flex:0 0 auto; color:var(--ink-soft);}
+.chk-del:hover{color:var(--wine-fg);}
+.chk-add{display:flex; align-items:center; gap:8px; margin-top:8px;}
+.chk-add input{flex:1; min-width:0; border:1.5px dashed var(--line); border-radius:8px;
+  background:var(--input); color:var(--ink); font:inherit; font-size:13px; padding:7px 10px;}
+.chk-add input:focus{outline:none; border-style:solid; border-color:var(--wine-fg);}
+@media(max-width:620px){ .chk-add{flex-wrap:wrap;} .chk-add input{flex:1 1 100%;} }
 </style>
 </head>
 <body>
@@ -1140,7 +1214,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.23';
+  var APP_VERSAO = '0.25';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -1323,6 +1397,7 @@ window.__setBarraTema=function(cor){
     list:'<path d="M5.6 4.4h7.9M5.6 8h7.9M5.6 11.6h7.9M2.7 4.4h.01M2.7 8h.01M2.7 11.6h.01"/>',
     clock:'<circle cx="8" cy="8" r="5.7"/><path d="M8 4.9V8l2.1 1.5"/>',
     nota:'<path d="M3.4 2.6h9.2v10.8H3.4z"/><path d="M5.6 5.6h4.8M5.6 8h4.8M5.6 10.4h3"/>',
+    gota:'<path d="M8 2.4c0 0 4 4.2 4 6.8a4 4 0 01-8 0c0-2.6 4-6.8 4-6.8z"/>',
     adiar:'<path d="M2.6 8a5.4 5.4 0 109.4-3.6"/><path d="M12.6 1.4v3.4H9.2"/><path d="M8 5.4V8l2 1.4"/>',
     pin:'<path d="M8 14s4.4-4.2 4.4-7.4A4.4 4.4 0 003.6 6.6C3.6 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>',
     alert:'<path d="M8 2.6L14.2 13H1.8z"/><path d="M8 6.6v3M8 11.3h.01"/>',
@@ -1405,7 +1480,8 @@ window.__setBarraTema=function(cor){
   var view='subject';
   var cronoModo='gantt';        // 'gantt' | 'lista' — preferência salva
   var cronoAberto=true;         // a linha do tempo do TCC pode ser recolhida
-  var muralCorNova='amarelo';   // cor escolhida para a próxima nota do mural
+  var muralCorNova='amarelo';
+  var muralPaletaId=null;       // qual nota esta com a paleta aberta (nao se guarda)   // cor escolhida para a próxima nota do mural
   var currentSubjectId=null, query="", fTag="", sortKey="number", sortDir="asc";
   var soPendentes=false;   // "falta ler": esconde o que já está lido
   var contornos=true;      // anéis coloridos na avaliação e no próximo texto
@@ -1652,9 +1728,20 @@ window.__setBarraTema=function(cor){
     delete o.ref;   // gerador de referências removido
     return o;
   }
+  function normItem(i0){
+    var i=Object.assign({id:"",txt:"",ok:false}, ehObjeto(i0)?i0:null);
+    i.id=idSeguro(i.id,'it');
+    i.txt=txtSeguro(i.txt,200).trim();
+    i.ok=!!i.ok;
+    return i;
+  }
   function normEtapa(e){
-    var o=Object.assign({id:"",name:"",start:"",end:"",status:"todo",notes:""}, e);
+    var o=Object.assign({id:"",name:"",start:"",end:"",status:"todo",notes:"",itens:[]}, e);
     o.id=idSeguro(o.id,'et');
+    /* Subtarefas: item sem texto nao serve para nada e sairia como linha vazia
+       na lista, entao e descartado ja na normalizacao. */
+    o.itens=(Array.isArray(o.itens)?o.itens:[]).map(normItem)
+      .filter(function(x){ return !!x.txt; }).slice(0,50);
     if(!temValor(ETAPA, o.status)) o.status='todo';
     if(!isoOk(o.start)) o.start='';
     if(!isoOk(o.end)) o.end='';
@@ -1668,9 +1755,10 @@ window.__setBarraTema=function(cor){
     return o;
   }
   function normNota(n0){
-    var n=Object.assign({id:"",texto:"",cor:"amarelo",em:""}, ehObjeto(n0)?n0:null);
+    var n=Object.assign({id:"",texto:"",cor:"amarelo",em:"",link:""}, ehObjeto(n0)?n0:null);
     n.id=idSeguro(n.id,'nota');
     n.texto=txtSeguro(n.texto,4000);
+    n.link=txtSeguro(n.link,500).trim();
     if(!MURAL_CORES[n.cor]) n.cor='amarelo';
     if(typeof n.em!=='string') n.em='';
     return n;
@@ -3205,7 +3293,7 @@ window.__setBarraTema=function(cor){
         +'<div class="gcell-l" data-act="etedit" data-id="'+esc(e.id)+'" role="button" tabindex="0"'
           +' aria-label="'+esc('Editar a etapa '+e.name)+'"><div class="gname">'
           +'<span class="gdot" style="background:'+etapaCor(cfg,false)+'"></span>'
-          +'<span class="gtitulo">'+esc(e.name)+'</span></div>'
+          +'<span class="gtitulo">'+esc(e.name)+'</span>'+badgeItens(e)+'</div>'
           +'<span class="gwhen">'+esc((e.start?fmtDate(e.start):'?')+' → '+(e.end?fmtDate(e.end):'?'))+'</span></div>'
         +'<div class="gtrack">'+grade+marca+barra+'</div></div>';
     }).join('');
@@ -3232,9 +3320,10 @@ window.__setBarraTema=function(cor){
       var cor=dark?{bg:cfg.chipD,fg:cfg.textD}:{bg:cfg.chip,fg:cfg.text};
       return '<div class="eitem'+(late?' late':'')+(e.status==='done'?' done':'')+'">'
         +'<span class="edot" style="background:'+etapaCor(cfg,late)+'"></span>'
-        +'<div class="emain"><div class="ename">'+esc(e.name)+'</div>'
+        +'<div class="emain"><div class="ename">'+esc(e.name)+badgeItens(e)+'</div>'
           +'<div class="emeta">'+meta.join(' · ')+'</div>'
           +(e.notes?'<div class="enotes">'+esc(e.notes)+'</div>':'')
+          +checklistHtml(e)
         +'</div>'
         +'<div class="eacts">'
           +'<button class="echip" data-act="etciclo" data-id="'+esc(e.id)+'" title="Trocar o status"'
@@ -3291,6 +3380,42 @@ window.__setBarraTema=function(cor){
     }).join('')+'</div>';
   }
 
+  function contaItens(e){
+    var it=(e&&e.itens)||[], f=0;
+    for(var i=0;i<it.length;i++){ if(it[i].ok) f++; }
+    return {t:it.length, f:f};
+  }
+  function acharItem(e,iid){
+    var it=(e&&e.itens)||[];
+    for(var i=0;i<it.length;i++){ if(it[i].id===iid) return it[i]; }
+    return null;
+  }
+  /* Marcador compacto, para caber tanto na coluna estreita das barras quanto
+     ao lado do nome na lista. */
+  function badgeItens(e){
+    var c=contaItens(e); if(!c.t) return '';
+    return '<span class="echk-conta'+(c.f===c.t?' full':'')+'" '
+      +'title="'+c.f+' de '+c.t+' '+plural(c.t,'subtarefa concluida','subtarefas concluidas')+'">'
+      +svg(IC.check,11)+c.f+'/'+c.t+'</span>';
+  }
+  function checklistHtml(e){
+    var it=(e.itens||[]); if(!it.length) return '';
+    return '<ul class="echk">'+it.map(function(i){
+      return '<li class="echk-i'+(i.ok?' ok':'')+'">'
+        +'<button type="button" class="echk-b'+(i.ok?' ok':'')+'" data-act="etitem" '
+          +'data-id="'+esc(e.id)+'" data-item="'+esc(i.id)+'" role="checkbox" '
+          +'aria-checked="'+(i.ok?'true':'false')+'" '
+          +'aria-label="'+esc(i.txt)+'">'+(i.ok?svg(IC.check,11):'')+'</button>'
+        +'<span class="echk-t">'+esc(i.txt)+'</span></li>';
+    }).join('')+'</ul>';
+  }
+  /* O endereco inteiro nao cabe num post-it: mostra so o dominio, com o resto
+     no title. */
+  function rotuloLink(u){
+    var t=String(u||'').replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/\/+$/,'');
+    if(t.length>32) t=t.slice(0,31)+'\u2026';
+    return t||'link';
+  }
   function acharNota(id){ for(var i=0;i<tcc.mural.length;i++){ if(tcc.mural[i].id===id) return tcc.mural[i]; } return null; }
   function chipsCor(sel, acao, id, mini){
     return MURAL_ORDEM.map(function(c){
@@ -3301,10 +3426,21 @@ window.__setBarraTema=function(cor){
     }).join('');
   }
   function notaHtml(n){
+    var lnk=safeUrl(n.link||'');
+    var aberta=(muralPaletaId===n.id);
     return '<div class="nota nota-'+n.cor+'" data-id="'+esc(n.id)+'">'
       +'<div class="nota-txt" data-act="mural-edit" data-id="'+esc(n.id)+'" title="Editar">'
         +(n.texto ? esc(n.texto).replace(/\n/g,'<br>') : '<span class="nota-vazia">(nota vazia)</span>')+'</div>'
-      +'<div class="nota-acoes"><div class="nota-cores">'+chipsCor(n.cor,'mural-recor',n.id,true)+'</div>'
+      +(lnk?'<a class="nota-link" href="'+esc(lnk)+'" target="_blank" rel="noopener" '
+        +'title="'+esc(lnk)+'">'+svg(IC.link,12)+'<span>'+esc(rotuloLink(lnk))+'</span></a>':'')
+      +'<div class="nota-acoes">'
+        +'<div class="nota-pal">'
+          +'<button class="nota-palbtn'+(aberta?' on':'')+'" data-act="mural-paleta" data-id="'+esc(n.id)+'" '
+            +'aria-haspopup="true" aria-expanded="'+(aberta?'true':'false')+'" '
+            +'aria-label="Trocar a cor da nota" title="Trocar a cor">'+svg(IC.gota,14)+SVG_CARET+'</button>'
+          +(aberta?'<div class="nota-menu" role="group" aria-label="Cor da nota">'
+              +chipsCor(n.cor,'mural-recor',n.id,true)+'</div>':'')
+        +'</div>'
         +'<button class="icon-btn nota-del" data-act="mural-del" data-id="'+esc(n.id)+'" aria-label="Apagar nota" title="Apagar">'+svg(IC.trash,14)+'</button>'
       +'</div></div>';
   }
@@ -3312,7 +3448,12 @@ window.__setBarraTema=function(cor){
     var compose='<div class="mural-add">'
       +'<textarea id="mural_txt" class="mural-txt" rows="2" maxlength="4000" '
         +'placeholder="Escreva uma ideia, uma dúvida, um lembrete… (Enter fixa · Shift+Enter quebra linha)"></textarea>'
+      +'<div class="mural-linkwrap oculto">'+svg(IC.link,13)
+        +'<input id="mural_link" class="mural-link" maxlength="500" '
+        +'placeholder="Endereco do artigo, do PDF, da pasta\u2026"></div>'
       +'<div class="mural-add-row"><div class="mcores" role="group" aria-label="Cor da nota">'+chipsCor(muralCorNova,'mural-cor','',false)+'</div>'
+      +'<button class="btn-ghost sm" data-act="mural-linktoggle" aria-expanded="false" '
+        +'title="Anexar um link a esta nota">'+svg(IC.link,14)+' Link</button>'
       +'<button class="btn-wine sm" data-act="mural-add">'+svg(IC.pin,14)+' Fixar</button></div></div>';
     var lista=tcc.mural.slice().sort(function(a,b){
       var ea=a.em||'', eb=b.em||''; return ea<eb?1:(ea>eb?-1:0);   // mais recentes no topo
@@ -3324,17 +3465,24 @@ window.__setBarraTema=function(cor){
   }
   function fixarNota(){
     var ta=document.getElementById('mural_txt'); if(!ta) return;
-    var txt=ta.value.trim(); if(!txt){ ta.focus(); return; }
-    tcc.mural.push(normNota({texto:txt, cor:muralCorNova, em:nowISO()}));
+    var txt=ta.value.trim();
+    var li=document.getElementById('mural_link');
+    var lnk=li?li.value.trim():'';
+    /* Uma nota que so guarda um link tambem vale: o endereco e o conteudo. */
+    if(!txt && !lnk){ ta.focus(); return; }
+    tcc.mural.push(normNota({texto:txt, cor:muralCorNova, link:lnk, em:nowISO()}));
     persist(); renderTcc();
     var novo=document.getElementById('mural_txt'); if(novo) novo.focus();
   }
   function editarNota(id){
     var n=acharNota(id); if(!n){ renderTcc(); return; }
+    muralPaletaId=null;
     var card=tccEl && tccEl.querySelector('.nota[data-id="'+id+'"]');
     if(!card){ renderTcc(); return; }
     card.classList.add('nota-editando');
     card.innerHTML='<textarea class="nota-edit" maxlength="4000">'+esc(n.texto)+'</textarea>'
+      +'<div class="nota-linkedit-wrap">'+svg(IC.link,12)
+      +'<input class="nota-linkedit" maxlength="500" placeholder="Link (opcional)" value="'+esc(n.link||'')+'"></div>'
       +'<div class="nota-edit-acoes">'
       +'<button class="btn-ghost sm" data-act="mural-cancel">Cancelar</button>'
       +'<button class="btn-wine sm" data-act="mural-salvar" data-id="'+esc(id)+'">Salvar</button>'
@@ -3347,12 +3495,15 @@ window.__setBarraTema=function(cor){
     var n=acharNota(id); if(!n){ renderTcc(); return; }
     var card=tccEl && tccEl.querySelector('.nota[data-id="'+id+'"]');
     var ta=card && card.querySelector('.nota-edit');
+    var li=card && card.querySelector('.nota-linkedit');
     var txt=ta ? ta.value.trim() : n.texto;
-    /* Nota esvaziada não serve para nada: sai do mural (com desfazer, porque é
-       fácil apagar sem querer o que se tinha escrito). */
-    if(!txt){ guardarDesfazer('a nota'); tcc.mural=tcc.mural.filter(function(x){ return x.id!==id; });
+    var lnk=li ? li.value.trim() : (n.link||'');
+    /* Nota esvaziada nao serve para nada: sai do mural (com desfazer, porque e
+       facil apagar sem querer o que se tinha escrito). Um link sozinho segura
+       a nota de pe. */
+    if(!txt && !lnk){ guardarDesfazer('a nota'); tcc.mural=tcc.mural.filter(function(x){ return x.id!==id; });
       persist(); renderTcc(); avisoNaTela('Nota vazia removida.', 'ok', true); return; }
-    n.texto=txt; persist(); renderTcc();
+    n.texto=txt; n.link=txtSeguro(lnk,500).trim(); persist(); renderTcc();
   }
 
   function renderPrazo(){
@@ -3470,6 +3621,9 @@ window.__setBarraTema=function(cor){
     if(no) partes.push(no+' '+plural(no,'orientação registrada','orientações registradas'));
     var nm=tcc.mural.length;
     if(nm) partes.push(nm+' '+plural(nm,'nota no mural','notas no mural'));
+    var ti=0, fi=0;
+    tcc.etapas.forEach(function(et){ var c=contaItens(et); ti+=c.t; fi+=c.f; });
+    if(ti) partes.push(fi+'/'+ti+' '+plural(ti,'subtarefa','subtarefas'));
     return esc(partes.join(' · '))+textoSalvo(false)+'<br>'
       +'<span class="kbd">n</span> nova etapa · <span class="kbd">t</span> voltar · <span class="kbd">Esc</span> fechar'
       +selo();
@@ -4552,18 +4706,68 @@ window.__setBarraTema=function(cor){
       +'<div class="field"><label for="e_fim">Termina em</label><input id="e_fim" type="date" value="'+v(b.end)+'"></div></div>'
       +'<div class="field"><label for="e_st">Status</label><select id="e_st">'+opts(ETAPA,b.status)+'</select></div>'
       +'<div class="field"><label for="e_notes">Notas (opcional)</label><textarea id="e_notes" rows="2" placeholder="O que precisa acontecer nesta etapa…">'+v(b.notes)+'</textarea></div>'
+      +'<div class="field"><span class="fake-label">Subtarefas (opcional)</span>'
+        +'<div id="e_itens" class="chk-ed"></div>'
+        +'<div class="chk-add"><input id="e_item_novo" maxlength="200" placeholder="Ex.: fichar o capítulo 1">'
+        +'<button type="button" class="btn-ghost sm" id="e_item_add">'+svg(IC.plus,13)+' Adicionar</button></div></div>'
       +(existing?'<div class="zona-risco"><div><b>Remover esta etapa</b>'
         +'<span class="hint">A etapa sai do cronograma. Irreversível.</span></div>'
         +'<button class="btn-danger" data-remover>'+SVG_TRASH+' Remover</button></div>':'')
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Cancelar</button><button class="btn-wine" data-save>'+(existing?'Salvar':'Adicionar')+'</button></div>'
       +'</div>';
     var overlay=buildOverlay(html);
+    /* Copia de trabalho: sair pelo Cancelar nao pode ter mexido na etapa. */
+    var itens=(b.itens||[]).map(function(i){ return {id:i.id, txt:i.txt, ok:!!i.ok}; });
+    var caixa=document.getElementById('e_itens');
+    function pintarItens(){
+      if(!itens.length){
+        caixa.innerHTML='<p class="hint chk-vazio">Nenhuma subtarefa ainda. Servem para quebrar a etapa em passos menores.</p>';
+        return;
+      }
+      caixa.innerHTML=itens.map(function(i,k){
+        return '<div class="chk-row">'
+          +'<button type="button" class="echk-b'+(i.ok?' ok':'')+'" data-chk="'+k+'" role="checkbox" '
+            +'aria-checked="'+(i.ok?'true':'false')+'" aria-label="Concluida">'+(i.ok?svg(IC.check,11):'')+'</button>'
+          +'<input class="chk-txt'+(i.ok?' ok':'')+'" data-txt="'+k+'" maxlength="200" value="'+esc(i.txt)+'">'
+          +'<button type="button" class="icon-btn chk-del" data-del="'+k+'" aria-label="Remover subtarefa">'+svg(IC.trash,13)+'</button>'
+          +'</div>';
+      }).join('');
+    }
+    pintarItens();
+    caixa.addEventListener('click', function(ev){
+      var bt=ev.target.closest('[data-chk],[data-del]'); if(!bt) return;
+      ev.preventDefault();
+      var k=parseInt(bt.getAttribute('data-chk')!=null?bt.getAttribute('data-chk'):bt.getAttribute('data-del'),10);
+      if(isNaN(k)||!itens[k]) return;
+      if(bt.hasAttribute('data-chk')) itens[k].ok=!itens[k].ok;
+      else itens.splice(k,1);
+      pintarItens();
+    });
+    caixa.addEventListener('input', function(ev){
+      var inp=ev.target.closest('[data-txt]'); if(!inp) return;
+      var k=parseInt(inp.getAttribute('data-txt'),10);
+      if(!isNaN(k)&&itens[k]) itens[k].txt=inp.value;
+    });
+    function novoItem(){
+      var inp=document.getElementById('e_item_novo');
+      var t=inp.value.trim(); if(!t){ inp.focus(); return; }
+      if(itens.length>=50){ inp.value=''; return; }
+      itens.push({id:'', txt:t, ok:false});
+      inp.value=''; pintarItens(); inp.focus();
+    }
+    document.getElementById('e_item_add').addEventListener('click', novoItem);
+    document.getElementById('e_item_novo').addEventListener('keydown', function(ev){
+      if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation(); novoItem(); } });
     function salvar(){
       var g=function(id){ return document.getElementById(id).value; };
       var nome=g('e_name').trim();
       if(!nome){ var el=document.getElementById('e_name'); el.classList.add('invalid');
         var em=document.getElementById('e_err'); if(em) em.style.display=''; el.focus(); return; }
-      var dados={name:nome, start:g('e_ini'), end:g('e_fim'), status:g('e_st'), notes:g('e_notes').trim()};
+      /* O que ficou escrito no campo de adicionar, mas nao foi confirmado, ainda
+         assim vale: e frustrante digitar, salvar e ver o item sumir. */
+      var pend=document.getElementById('e_item_novo').value.trim();
+      if(pend) itens.push({id:'', txt:pend, ok:false});
+      var dados={name:nome, start:g('e_ini'), end:g('e_fim'), status:g('e_st'), notes:g('e_notes').trim(), itens:itens};
       if(existing) Object.assign(existing, normEtapa(Object.assign({id:existing.id}, dados)));
       else tcc.etapas.push(normEtapa(dados));
       closeModal(); persist(); renderTcc();
@@ -4690,15 +4894,39 @@ window.__setBarraTema=function(cor){
     if(act==='etedit'){ var et=acharEtapa(id); if(et) openEtapaModal(et); return; }
     if(act==='gkey'){ return; }
     if(act==='etciclo'){ e.stopPropagation(); cicloEtapa(id); return; }
+    if(act==='etitem'){
+      e.stopPropagation();
+      var ei=acharEtapa(id), it=ei&&acharItem(ei, el.getAttribute('data-item'));
+      if(it){ it.ok=!it.ok; persist(); renderTcc(); }
+      return;
+    }
     if(act==='ornova'){ openOrientModal(null); return; }
     if(act==='oredit'){ var or=acharOrient(id); if(or) openOrientModal(or); return; }
     if(act==='crono'){ cronoModo=el.getAttribute('data-m'); saveUI(); renderTcc(); return; }
     if(act==='cronotoggle'){ cronoAberto=!cronoAberto; saveUI(); renderTcc(); return; }
     if(act==='mural-add'){ fixarNota(); return; }
+    if(act==='mural-linktoggle'){
+      /* Nada de redesenhar: o texto ja digitado no campo se perderia. */
+      var wrap=tccEl&&tccEl.querySelector('.mural-linkwrap'); if(!wrap) return;
+      var abrir=wrap.classList.contains('oculto');
+      wrap.classList.toggle('oculto', !abrir);
+      el.setAttribute('aria-expanded', abrir?'true':'false');
+      el.classList.toggle('on', abrir);
+      var campo=wrap.querySelector('#mural_link');
+      if(campo){ if(abrir) campo.focus(); else campo.value=''; }
+      return;
+    }
     if(act==='mural-edit'){ e.stopPropagation(); editarNota(id); return; }
     if(act==='mural-salvar'){ salvarNota(id); return; }
     if(act==='mural-cancel'){ renderTcc(); return; }
-    if(act==='mural-recor'){ var nr=acharNota(id); if(nr){ nr.cor=el.getAttribute('data-cor'); persist(); renderTcc(); } return; }
+    if(act==='mural-paleta'){
+      /* Sem o stopPropagation o clique chega ao document e fecha na mesma hora. */
+      e.stopPropagation();
+      muralPaletaId=(muralPaletaId===id?null:id); renderTcc(); return;
+    }
+    if(act==='mural-recor'){ e.stopPropagation();
+      var nr=acharNota(id); if(nr){ nr.cor=el.getAttribute('data-cor'); muralPaletaId=null;
+        persist(); renderTcc(); } return; }
     if(act==='mural-del'){
       var nd=acharNota(id); if(!nd) return;
       guardarDesfazer('a nota');
@@ -5293,6 +5521,16 @@ window.__setBarraTema=function(cor){
         if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); fixarNota(); }
         return;
       }
+      if(e.target && e.target.id==='mural_link'){
+        if(e.key==='Enter'){ e.preventDefault(); fixarNota(); }
+        return;
+      }
+      if(e.target && e.target.classList && e.target.classList.contains('nota-linkedit')){
+        if(e.key==='Escape'){ e.preventDefault(); renderTcc(); }
+        else if(e.key==='Enter'){ e.preventDefault();
+          var cl=e.target.closest('.nota'); if(cl) salvarNota(cl.getAttribute('data-id')); }
+        return;
+      }
       /* Editando uma nota: Esc cancela, Ctrl/Cmd+Enter salva; Enter é quebra. */
       if(e.target && e.target.classList && e.target.classList.contains('nota-edit')){
         if(e.key==='Escape'){ e.preventDefault(); renderTcc(); }
@@ -5336,7 +5574,7 @@ window.__setBarraTema=function(cor){
     themeBtn.addEventListener('click', function(){ dark=!dark; saveUI(); renderAll(); });
     document.getElementById('vswitch').addEventListener('click', function(e){
       var b=e.target.closest('[data-v]'); if(!b) return;
-      view=b.getAttribute('data-v'); openMenuId=null;
+      view=b.getAttribute('data-v'); openMenuId=null; muralPaletaId=null;
       saveUI(); applyView(); renderMain();
     });
     document.getElementById('pend').addEventListener('click', function(){
@@ -5437,6 +5675,7 @@ window.__setBarraTema=function(cor){
       var changed=false;
       if(openMenuId!==null){ openMenuId=null; changed=true; }
       if(changed) renderMain();
+      if(muralPaletaId!==null){ muralPaletaId=null; if(view==='tcc') renderTcc(); }
     });
 
     document.addEventListener('keydown', function(e){
@@ -5445,6 +5684,7 @@ window.__setBarraTema=function(cor){
         var changed=false;
         if(openMenuId!==null){ openMenuId=null; changed=true; }
         if(changed) renderMain();
+        if(muralPaletaId!==null){ muralPaletaId=null; if(view==='tcc') renderTcc(); }
         return;
       }
       if(modalOpen()) return;
