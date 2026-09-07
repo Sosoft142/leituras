@@ -1007,6 +1007,12 @@ body.com-teclado .app{padding-bottom:56vh;}
   background:var(--input); color:var(--ink); font:inherit; font-size:13px; padding:7px 10px;}
 .chk-add input:focus{outline:none; border-style:solid; border-color:var(--wine-fg);}
 @media(max-width:620px){ .chk-add{flex-wrap:wrap;} .chk-add input{flex:1 1 100%;} }
+
+/* TCC: fases, pesquisa e próximas tarefas */
+.tcc-fases{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}.tcc-fases button[aria-pressed="true"],.tcc .seg button[aria-pressed="true"]{background:var(--wine);color:#fff}
+.pesquisa-box,.tarefas-box{border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-top:14px}.pesquisa-box summary{cursor:pointer;font-family:var(--serif);font-size:17px}.pesquisa-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.pesquisa-grid p{white-space:pre-wrap;margin:4px 0;font-size:14px;overflow-wrap:anywhere}.pesquisa-grid b{color:var(--ink-soft);font-size:12px}
+.tarefas-box .tcc-sh{margin-bottom:5px}.task-list{list-style:none;padding:0;margin:10px 0 0}.task-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.task-row input{margin-top:4px;accent-color:var(--wine);width:18px;height:18px}.task-row label{flex:1;overflow-wrap:anywhere}.task-row small{display:block;color:var(--ink-soft);margin-top:4px}.task-row.done label{text-decoration:line-through;opacity:.65}.task-row button{flex-shrink:0}.task-sub{color:var(--ink-soft);font-size:13px;margin:0}.task-options{margin:14px 0}.task-options summary{cursor:pointer;margin-bottom:12px}.nota-destino{margin-top:10px;font-size:12px}.nota-destino summary{cursor:pointer}.nota-destino button{display:block;background:transparent;border:0;color:inherit;padding:7px 0;text-align:left;cursor:pointer}.gcell-l{width:230px;flex-basis:230px}.gname .gtitulo{white-space:normal}.gbar{min-height:14px}.tcc-fases button{white-space:normal;height:auto;min-height:38px;padding:8px 10px;line-height:1.4}.pesquisa-box .btn-ghost{margin-top:8px}
+@media(max-width:600px){.pesquisa-grid{grid-template-columns:1fr}.gcell-l{width:160px;flex-basis:160px}.tarefas-box,.pesquisa-box{padding:12px}.task-row{gap:7px}.tcc-fases button{flex:1}.tcc-sh .dir{gap:6px}}
 </style>
 </head>
 <body>
@@ -1214,7 +1220,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.25';
+  var APP_VERSAO = '0.26';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -1735,9 +1741,17 @@ window.__setBarraTema=function(cor){
     i.ok=!!i.ok;
     return i;
   }
+  function normTarefa(t){
+    var o=normItem(t);
+    o.prazo=isoOk(o.prazo)?o.prazo:'';
+    o.etapa=txtSeguro(o.etapa,64); o.origem=txtSeguro(o.origem,64);
+    o.tipo=o.tipo==='orientacao'?'orientacao':'tarefa';
+    return o;
+  }
   function normEtapa(e){
     var o=Object.assign({id:"",name:"",start:"",end:"",status:"todo",notes:"",itens:[]}, e);
     o.id=idSeguro(o.id,'et');
+    o.fase=txtSeguro(o.fase,64);
     /* Subtarefas: item sem texto nao serve para nada e sairia como linha vazia
        na lista, entao e descartado ja na normalizacao. */
     o.itens=(Array.isArray(o.itens)?o.itens:[]).map(normItem)
@@ -1751,6 +1765,7 @@ window.__setBarraTema=function(cor){
   function normOrient(o0){
     var o=Object.assign({id:"",date:"",combinado:"",proximos:""}, o0);
     o.id=idSeguro(o.id,'or');
+    o.agendada=Object.prototype.hasOwnProperty.call(o,'agendada')?!!o.agendada:!!(o.date&&dayDiff(o.date)>0);
     if(!isoOk(o.date)) o.date='';
     return o;
   }
@@ -1834,7 +1849,17 @@ window.__setBarraTema=function(cor){
     return {subjects:subs, texts:txs};
   }
   function tccRecebido(obj, atual){
-    if(obj && Object.prototype.hasOwnProperty.call(obj,'tcc')) return normTcc(obj.tcc);
+    if(obj && Object.prototype.hasOwnProperty.call(obj,'tcc')) {
+      if(!ehObjeto(obj.tcc)||!atual) return normTcc(obj.tcc);
+      var recebido=Object.assign({},obj.tcc);
+      ['fases','faseAtual','pesquisa','tarefas','revisarFases'].forEach(function(k){if(!Object.prototype.hasOwnProperty.call(recebido,k)&&atual[k]!==undefined) recebido[k]=JSON.parse(JSON.stringify(atual[k]));});
+      if(!Object.prototype.hasOwnProperty.call(obj.tcc,'fases')&&recebido.fases){
+        var f=recebido.fases.filter(function(f){return f.id===recebido.faseAtual;})[0];
+        if(f){if(Object.prototype.hasOwnProperty.call(obj.tcc,'prazo'))f.prazo=obj.tcc.prazo;if(obj.tcc.prazoLabel)f.nome=obj.tcc.prazoLabel;}
+        if(Array.isArray(recebido.etapas)) recebido.etapas=recebido.etapas.filter(ehObjeto).map(function(e){var prev=atual.etapas.filter(function(x){return x.id===e.id;})[0];return prev&&!e.fase?Object.assign({},e,{fase:prev.fase}):e;});
+      }
+      return normTcc(recebido);
+    }
     return atual || normTcc(null);
   }
   /* Mesma ideia para os textos: uma chave "texts" ausente significa "não sei",
@@ -1848,7 +1873,24 @@ window.__setBarraTema=function(cor){
     o.prazoLabel=txtSeguro(o.prazoLabel,60); o.driveLink=txtSeguro(o.driveLink,2000);
     if(!isoOk(o.prazo)) o.prazo='';
     if(!o.prazoLabel) o.prazoLabel='Entrega final';
+    var fasesValidas=Array.isArray(o.fases)?o.fases.filter(ehObjeto):[];
+    var legadoPP1=!fasesValidas.length&&/pp\s*1|pesquisa\s*1/i.test(o.titulo+' '+o.prazoLabel);
+    o.fases=(fasesValidas.length?fasesValidas:[
+      {id:'pp1',nome:o.prazoLabel||'PP1',prazo:o.prazo}, {id:'pp2',nome:'PP2',prazo:''}, {id:'defesa',nome:'Defesa',prazo:''}
+    ]).map(function(f){return {id:idSeguro(f.id,'fase'),nome:txtSeguro(f.nome,60)||'Fase',prazo:isoOk(f.prazo)?f.prazo:''};});
+    if(!o.fases.some(function(f){return f.id===o.faseAtual;})) o.faseAtual=o.fases[0].id;
+    o.pesquisa=Object.assign({},ehObjeto(o.pesquisa)?o.pesquisa:{});
+    ['tema','pergunta','objetivo','metodo'].forEach(function(k){o.pesquisa[k]=txtSeguro(o.pesquisa[k],2000);});
+    o.tarefas=(Array.isArray(o.tarefas)?o.tarefas:[]).map(normTarefa).filter(function(t){return t.txt;});
     o.etapas = Array.isArray(o.etapas) ? o.etapas.map(normEtapa) : [];
+    o.etapas.forEach(function(e){if(!o.fases.some(function(f){return f.id===e.fase;})){
+      e.fase=legadoPP1&&o.prazo&&e.end&&e.end>o.prazo&&o.fases[1]?o.fases[1].id:o.fases[0].id;
+    }});
+    if(legadoPP1) o.revisarFases=true;
+    var vistosTarefa={};o.tarefas.forEach(function(t){if(vistosTarefa[t.id])t.id=uid('it');vistosTarefa[t.id]=true;});
+    o.etapas.forEach(function(e){e.itens.forEach(function(t){if(vistosTarefa[t.id])t.id=uid('it');vistosTarefa[t.id]=true;});});
+    var atual=o.fases.filter(function(f){return f.id===o.faseAtual;})[0];
+    o.prazo=atual.prazo; o.prazoLabel=atual.nome;
     o.orientacoes = Array.isArray(o.orientacoes) ? o.orientacoes.map(normOrient) : [];
     o.mural = Array.isArray(o.mural) ? o.mural.map(normNota) : [];
     return o;
@@ -2358,7 +2400,7 @@ window.__setBarraTema=function(cor){
     }
   }
   function saveUI(){
-    try{ localStorage.setItem(UI_KEY, JSON.stringify({cur:currentSubjectId, sk:sortKey, sd:sortDir, view:view, dark:dark, pace:pace, tag:fTag, grad:gradiente, crono:cronoModo, crab:cronoAberto, mcor:muralCorNova, pend:soPendentes, anel:contornos, bkp:backupEm, bkpAdiado:lembreteAdiado})); }catch(e){}
+    try{ localStorage.setItem(UI_KEY, JSON.stringify({cur:currentSubjectId, sk:sortKey, sd:sortDir, view:view, dark:dark, pace:pace, tag:fTag, grad:gradiente, crono:cronoModo, crab:cronoAberto, cscope:cronoEscopo, mcor:muralCorNova, pend:soPendentes, anel:contornos, bkp:backupEm, bkpAdiado:lembreteAdiado})); }catch(e){}
   }
   function loadUI(){
     try{
@@ -2370,6 +2412,7 @@ window.__setBarraTema=function(cor){
       if(u.view==='tcc') view='tcc';
       if(u.crono==='lista'||u.crono==='gantt') cronoModo=u.crono;
       if(typeof u.crab==='boolean') cronoAberto=u.crab;
+      if(u.cscope==='todo'||u.cscope==='fase') cronoEscopo=u.cscope;
       if(typeof u.mcor==='string' && MURAL_CORES[u.mcor]) muralCorNova=u.mcor;
       soPendentes=!!u.pend;
       if(typeof u.anel==='boolean') contornos=u.anel;
@@ -2702,7 +2745,7 @@ window.__setBarraTema=function(cor){
      apagada com o resto ainda em pé cai no aviso curto de sempre. */
   function primeiraVez(){
     if(subjects.length || texts.length) return false;
-    if(tcc && ((tcc.etapas&&tcc.etapas.length) || (tcc.orientacoes&&tcc.orientacoes.length) || (tcc.mural&&tcc.mural.length) || tcc.titulo)) return false;
+    if(tcc && ((tcc.etapas&&tcc.etapas.length) || (tcc.orientacoes&&tcc.orientacoes.length) || (tcc.mural&&tcc.mural.length) || tcc.titulo || (tcc.tarefas&&tcc.tarefas.length) || (tcc.pesquisa&&Object.keys(tcc.pesquisa).some(function(k){return !!tcc.pesquisa[k];})))) return false;
     /* O que separa "nunca usou" de "apagou a última matéria" é existir um
        registro salvo. Sem isto, remover a única matéria fazia a tela de
        primeira vez voltar como se todo o histórico não tivesse existido. */
@@ -2712,7 +2755,7 @@ window.__setBarraTema=function(cor){
     return '<div class="bemvindo" id="bemvindo">'
       +'<h2>Primeiros passos</h2>'
       +'<p>Este tracker reúne as leituras de cada matéria, o quanto falta de cada uma e o total de faltas já utilizado.</p>'
-      +'<p class="bv-aviso">'+svg(IC.alert,14)+' Os dados ficam <b>só neste navegador</b>: nada é enviado a servidor algum e ninguém mais tem acesso a eles. Em contrapartida, limpar o navegador ou trocar de aparelho <b>apaga tudo</b> — daí o lembrete periódico para baixar uma cópia de segurança.</p>'
+      +'<p class="bv-aviso">'+svg(IC.alert,14)+' Os dados ficam <b>neste navegador</b>. A sincronização com o GitHub é opcional e envia uma cópia à sua conta quando ativada. Em contrapartida, limpar o navegador ou trocar de aparelho <b>apaga tudo</b> — daí o lembrete periódico para baixar uma cópia de segurança.</p>'
       +'<div class="bv-passos">'
         +'<div class="bv-passo"><span class="bv-n">1</span><span><b>Criar uma matéria</b> — nome, cor e, opcionalmente, os dias de aula.</span></div>'
         +'<div class="bv-passo"><span class="bv-n">2</span><span><b>Cadastrar as leituras</b> com a data da aula em que serão discutidas.</span></div>'
@@ -3168,6 +3211,81 @@ window.__setBarraTema=function(cor){
   }
 
 
+  function faseOptions(sel){return tcc.fases.map(function(f){return '<option value="'+esc(f.id)+'"'+(sel===f.id?' selected':'')+'>'+esc(f.nome)+'</option>';}).join('');}
+  function renderFases(){return '<div class="tcc-fases" role="group" aria-label="Fase atual">'+tcc.fases.map(function(f){return '<button class="btn-ghost sm" data-act="fase" data-id="'+esc(f.id)+'" aria-pressed="'+(f.id===tcc.faseAtual)+'">'+esc(f.nome)+(f.prazo?' · '+fmtDate(f.prazo):' · sem data')+'</button>';}).join('')+'</div>';}
+  function renderPesquisa(){
+    var labels={tema:'Tema provisório',pergunta:'Pergunta de pesquisa',objetivo:'Objetivo',metodo:'Método'};
+    return '<details class="pesquisa-box"><summary>Pesquisa em construção'+(tcc.pesquisa.tema?' · '+esc(tcc.pesquisa.tema.slice(0,90)):'')+'</summary><div class="pesquisa-grid">'+Object.keys(labels).map(function(k){return '<div><b>'+labels[k]+'</b><p>'+esc(tcc.pesquisa[k]||'Em aberto')+'</p></div>';}).join('')+'</div><button class="btn-ghost sm" data-act="pesquisa">Editar pesquisa</button></details>';
+  }
+  function entradasTarefas(){
+    var lista=tcc.tarefas.map(function(t){return {item:t,etapa:null};});
+    tcc.etapas.forEach(function(e){e.itens.forEach(function(t){lista.push({item:t,etapa:e});});});
+    return lista;
+  }
+  function tarefaHtml(entry){
+    var t=normTarefa(entry.item);if(entry.etapa)t.etapa=entry.etapa.id;
+    var et=acharEtapa(t.etapa), o=acharOrient(t.origem), n=acharNota(t.origem);
+    var meta=[t.tipo==='orientacao'?'Para a orientação':''];
+    if(et) meta.push(et.name);
+    if(o) meta.push('Orientação'+(o.date?' de '+fmtDate(o.date):''));
+    if(n) meta.push('Nota do mural');
+    if(t.prazo) meta.push('Prazo escolhido: '+fmtDate(t.prazo));
+    return '<li class="task-row'+(t.ok?' done':'')+'"><input type="checkbox" id="task-'+esc(t.id)+'" data-act="tarefa-check" data-id="'+esc(t.id)+'"'+(t.ok?' checked':'')+'><label for="task-'+esc(t.id)+'">'+esc(t.txt)+'<small>'+esc(meta.filter(Boolean).join(' · '))+'</small></label><button class="icon-btn" data-act="tarefa-edit" data-id="'+esc(t.id)+'" aria-label="Editar tarefa '+esc(t.txt)+'">'+SVG_PENCIL+'</button></li>';
+  }
+  function renderTarefas(){
+    var todas=entradasTarefas(), pend=todas.filter(function(t){return !t.item.ok;}), feitas=todas.filter(function(t){return t.item.ok;});
+    var prox=orientOrd().filter(function(o){return o.agendada&&o.date&&dayDiff(o.date)>=0;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];
+    return '<section class="tarefas-box"><div class="tcc-sh"><h3>Próximas tarefas</h3><span class="conta">'+pend.length+' '+plural(pend.length,'pendente','pendentes')+'</span><div class="dir"><button class="btn-wine sm" data-act="tarefa-nova">+ Tarefa</button></div></div><p class="task-sub">Passos para retomar quando fizer sentido. Datas são opcionais.</p>'+(prox?'<p class="task-sub">Próxima orientação: '+fmtDate(prox.date)+'</p>':'')+(pend.length?'<ul class="task-list">'+pend.map(tarefaHtml).join('')+'</ul>':'<p class="hint">Adicione um próximo passo ou aproveite uma nota do mural.</p>')+(feitas.length?'<details><summary>Concluídas ('+feitas.length+')</summary><ul class="task-list">'+feitas.map(tarefaHtml).join('')+'</ul></details>':'')+'</section>';
+  }
+  function formularioTcc(titulo,campos,salvar){
+    var overlay=buildOverlay('<div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>'+titulo+'</h2><button class="icon-btn" data-cancel aria-label="Fechar">'+svg(IC.x)+'</button></div>'+campos+'<div class="modal-foot"><button class="btn-ghost" data-cancel>Cancelar</button><button class="btn-wine" data-save>Salvar</button></div></div>');
+    overlay.querySelectorAll('[data-cancel]').forEach(function(b){b.addEventListener('click',closeModal);});
+    overlay.querySelector('[data-save]').addEventListener('click',function(){if(salvar()===false)return;closeModal();persist();renderAll();});
+    var first=overlay.querySelector('input,textarea,select');if(first) first.focus();
+    return overlay;
+  }
+  function campoTcc(id,label,val,multi){return '<div class="field"><label for="'+id+'">'+label+'</label>'+(multi?'<textarea rows="3" maxlength="2000" id="'+id+'">'+esc(val||'')+'</textarea>':'<input id="'+id+'" maxlength="200" value="'+esc(val||'')+'">')+'</div>';}
+  function valorTcc(id){return document.getElementById(id).value.trim();}
+  function editarPesquisa(){
+    var labels={tema:'Tema provisório',pergunta:'Pergunta de pesquisa',objetivo:'Objetivo',metodo:'Método'};
+    formularioTcc('Pesquisa em construção',Object.keys(labels).map(function(k){return campoTcc('p_'+k,labels[k],tcc.pesquisa[k],true);}).join(''),function(){Object.keys(labels).forEach(function(k){tcc.pesquisa[k]=valorTcc('p_'+k);});});
+  }
+  function editarTarefa(existente,seed){
+    var b=normTarefa(existente?existente.item:seed||{});if(existente&&existente.etapa)b.etapa=existente.etapa.id;
+    var ovTarefa=formularioTcc(existente?'Editar tarefa':'Próxima tarefa',campoTcc('nt_txt','O que você quer fazer?',b.txt,false)+'<p class="err-msg" id="nt_err" style="display:none">Escreva a tarefa.</p><details class="task-options"'+(b.prazo||b.etapa||b.tipo==='orientacao'?' open':'')+'><summary>Detalhes opcionais</summary><div class="field"><label for="nt_prazo">Prazo (opcional)</label><input type="date" id="nt_prazo" value="'+esc(b.prazo)+'"><span class="hint">Deixe em branco para manter sem data.</span></div><div class="field"><label for="nt_etapa">Etapa (opcional)</label><select id="nt_etapa"><option value="">Sem vínculo</option>'+tcc.etapas.map(function(e){return '<option value="'+esc(e.id)+'"'+(b.etapa===e.id?' selected':'')+'>'+esc(e.name)+'</option>';}).join('')+'</select></div><div class="field"><label for="nt_tipo">Destino</label><select id="nt_tipo"><option value="tarefa">Próximas tarefas</option><option value="orientacao"'+(b.tipo==='orientacao'?' selected':'')+'>Para a orientação</option></select></div></details>',function(){
+      if(!valorTcc('nt_txt')){document.getElementById('nt_err').style.display='';return false;}
+      var data=normTarefa(Object.assign({},b,{txt:valorTcc('nt_txt'),prazo:valorTcc('nt_prazo'),etapa:valorTcc('nt_etapa'),tipo:valorTcc('nt_tipo')}));
+      var destino=acharEtapa(data.etapa);
+      if(existente){
+        if(existente.etapa===destino){Object.assign(existente.item,data);return;}
+        if(existente.etapa) existente.etapa.itens=existente.etapa.itens.filter(function(x){return x.id!==b.id;});
+        else tcc.tarefas=tcc.tarefas.filter(function(x){return x.id!==b.id;});
+      }
+      if(destino) destino.itens.push(data);else tcc.tarefas.push(data);
+    });
+    if(existente){var remove=document.createElement('button');remove.className='btn-ghost';remove.textContent='Remover tarefa';ovTarefa.querySelector('.modal-foot').prepend(remove);remove.addEventListener('click',function(){guardarDesfazer('a tarefa');if(existente.etapa)existente.etapa.itens=existente.etapa.itens.filter(function(t){return t.id!==b.id;});else tcc.tarefas=tcc.tarefas.filter(function(t){return t.id!==b.id;});closeModal();persist();renderTcc();avisoNaTela('Tarefa removida.','ok',true);});}
+  }
+  function leituraDaNota(n){
+    formularioTcc('Adicionar às leituras',campoTcc('nl_nome','Título da leitura',n.texto.slice(0,200),false)+campoTcc('nl_autor','Autor (opcional)','',false)+'<p class="hint">A nota original será preservada. Ajuste o título antes de salvar.</p><p class="err-msg" id="nl_err" style="display:none">Informe o título.</p>',function(){
+      var nome=valorTcc('nl_nome');if(!nome){document.getElementById('nl_err').style.display='';return false;}
+      var subj=subjectTcc();if(!subj){subj=normSubject({id:uid('s'),name:rotuloTcc(),tcc:true,absenceLimit:0});subjects.push(subj);}
+      texts.push(normText({id:uid('t'),subjectId:subj.id,name:nome,author:valorTcc('nl_autor'),notes:n.texto,link:n.link}));
+    });
+  }
+  function novasAcoesTcc(act,id,el){
+    if(act==='fases-revisadas'){tcc.revisarFases=false;persist();renderTcc();return true;}
+    if(act==='fase'){var f=tcc.fases.filter(function(x){return x.id===id;})[0];if(f){tcc.faseAtual=f.id;tcc.prazo=f.prazo;tcc.prazoLabel=f.nome;cronoHoje=false;persist();renderTcc();}return true;}
+    if(act==='escopo'){cronoEscopo=el.getAttribute('data-m');cronoHoje=false;saveUI();renderTcc();return true;}
+    if(act==='hoje'){cronoHoje=!cronoHoje;cronoModo='gantt';renderTcc();return true;}
+    if(act==='leitura-nova'){leituraDaNota({texto:'',link:''});return true;}
+    if(act==='pesquisa'){editarPesquisa();return true;}
+    if(act==='tarefa-nova'){editarTarefa(null);return true;}
+    if(act==='tarefa-edit'||act==='tarefa-check'){var t=entradasTarefas().filter(function(x){return x.item.id===id;})[0];if(t){if(act==='tarefa-edit')editarTarefa(t);else{t.item.ok=!t.item.ok;persist();renderTcc();var foco=document.getElementById('task-'+id);if(foco){var detalhes=foco.closest('details');if(detalhes)detalhes.open=true;foco.focus();}}}return true;}
+    if(act==='orient-tarefa'){var o=acharOrient(id);if(o)editarTarefa(null,{origem:o.id,txt:o.proximos||'',tipo:'tarefa'});return true;}
+    if(act==='nota-tarefa'||act==='nota-orientacao'||act==='nota-leitura'){var n=acharNota(id);if(n){if(act==='nota-leitura')leituraDaNota(n);else editarTarefa(null,{txt:n.texto,origem:n.id,tipo:act==='nota-orientacao'?'orientacao':'tarefa'});}return true;}
+    return false;
+  }
+
   // ================= ABA TCC =================
   var MES_ABR=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   function d2n(iso){ var p=String(iso).split('-'); return Date.UTC(+p[0], +p[1]-1, +p[2]); }
@@ -3175,8 +3293,10 @@ window.__setBarraTema=function(cor){
     return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate()); }
   var DIA=86400000;
 
+  var cronoEscopo='fase', cronoHoje=false;
+  function etapasVisiveis(){return tcc.etapas.filter(function(e){return cronoEscopo==='todo'||e.fase===tcc.faseAtual;});}
   function etapasOrd(){
-    return tcc.etapas.slice().sort(function(a,b){
+    return etapasVisiveis().slice().sort(function(a,b){
       var sa=a.start||a.end||'￿', sb=b.start||b.end||'￿';
       if(sa!==sb) return sa<sb?-1:1;
       var ea=a.end||'￿', eb=b.end||'￿';
@@ -3189,7 +3309,8 @@ window.__setBarraTema=function(cor){
   }
   // termina depois da data de entrega: o plano não cabe no prazo
   function etapaPassaDoPrazo(e){
-    return !!(tcc.prazo && e.end && e.end>tcc.prazo && e.status!=='done');
+    var f=tcc.fases.filter(function(f){return f.id===e.fase;})[0];
+    return !!(f && f.prazo && e.end && e.end>f.prazo && e.status!=='done');
   }
   function orientOrd(){
     // sem data vai para o fim; entre datas, a mais recente primeiro
@@ -3206,17 +3327,18 @@ window.__setBarraTema=function(cor){
   function ultimaOrientacao(lista){
     for(var i=0;i<lista.length;i++){
       var d=lista[i].date;
-      if(d && dayDiff(d)<=0) return lista[i].id;
+      if(d && dayDiff(d)<=0 && !lista[i].agendada && (lista[i].combinado||lista[i].proximos)) return lista[i].id;
     }
-    return lista.length && !lista[0].date ? null : (lista[0]?lista[0].id:null);
+    return null;
   }
 
   /* Janela do cronograma: cobre todas as etapas datadas, mais o prazo e o dia
      de hoje, para que a linha do "hoje" nunca fique fora do desenho. */
   function janelaCrono(){
     var ds=[];
-    tcc.etapas.forEach(function(e){ if(e.start) ds.push(e.start); if(e.end) ds.push(e.end); });
-    if(tcc.prazo) ds.push(tcc.prazo);
+    etapasVisiveis().forEach(function(e){ if(e.start) ds.push(e.start); if(e.end) ds.push(e.end); });
+    if(cronoHoje){var h=new Date(d2n(todayISO())), a=Date.UTC(h.getUTCFullYear(),h.getUTCMonth(),1), b=Date.UTC(h.getUTCFullYear(),h.getUTCMonth()+3,1)-DIA;return {t0:a,t1:b,span:b-a};}
+    tcc.fases.filter(function(f){return cronoEscopo==='todo'||f.id===tcc.faseAtual;}).forEach(function(f){if(f.prazo)ds.push(f.prazo);});
     if(!ds.length) return null;
     ds.push(todayISO());
     ds.sort();
@@ -3271,7 +3393,7 @@ window.__setBarraTema=function(cor){
         ? (e.start?fmtDate(e.start):'início em aberto')+' → '+(e.end?fmtDate(e.end):'fim em aberto')
         : 'sem datas';
       var barra;
-      if(e.start || e.end){
+      if((e.end&&d2n(e.end)<j.t0)||(e.start&&d2n(e.start)>j.t1)){ barra='<span class="gsem">fora deste período</span>'; } else if(e.start || e.end){
         // sem uma das pontas a barra segue até a borda da janela, em vez de
         // virar um bloco de um dia que contradiz a legenda "→ ?"
         var a = e.start ? d2n(e.start) : j.t0;
@@ -3285,7 +3407,7 @@ window.__setBarraTema=function(cor){
         barra='<button type="button" class="gbar'+aberta+'" data-act="etedit" data-id="'+esc(e.id)+'" '
           +'aria-label="'+esc(e.name+' — '+cfg.label+(late?', em atraso':'')+', '+quando)+'" '
           +'style="left:'+l.toFixed(3)+'%; width:'+w.toFixed(3)+'%; background-color:'+etapaCor(cfg,late)+'">'
-          +(w>=9?'<span>'+esc(e.name)+'</span>':'')+'</button>';
+          +'</button>';
       } else {
         barra='<div class="gsem">sem datas</div>';
       }
@@ -3335,14 +3457,15 @@ window.__setBarraTema=function(cor){
   }
 
   function renderEtapas(){
-    var n=tcc.etapas.length;
+    var n=etapasVisiveis().length;
+    if(!n&&tcc.etapas.length)return '<div class="tcc-vazio"><p>Nenhuma etapa nesta fase.</p><span class="hint">Vincule uma etapa existente pelo projeto completo ou crie uma aqui.</span><button class="btn-ghost" data-act="etnova">Criar uma etapa</button></div>';
     if(!n){
       return '<div class="tcc-vazio"><p>Nenhuma etapa ainda.</p>'
         +'<span class="hint">É possível começar do zero ou partir de um roteiro comum e ajustá-lo depois.</span>'
         +'<div class="acoes"><button class="btn-wine" data-act="etsugerir">'+svg(IC.plus,15)+' Usar etapas sugeridas</button>'
         +'<button class="btn-ghost" data-act="etnova">Criar uma etapa</button></div></div>';
     }
-    var feitas=0; tcc.etapas.forEach(function(e){ if(e.status==='done') feitas++; });
+    var feitas=0; etapasVisiveis().forEach(function(e){ if(e.status==='done') feitas++; });
     var pct=Math.round(feitas/n*100);
     var j=janelaCrono();
     var podeGantt=!!j;
@@ -3351,7 +3474,7 @@ window.__setBarraTema=function(cor){
           ? '<div class="crono-aviso">'+svg(IC.alert,14)+' Nenhuma etapa tem data. A visão em barras aparece assim que os prazos forem preenchidos.</div>'
             +renderEtapasLista()
           : renderEtapasLista());
-    return '<div class="tcc-prog" title="'+feitas+' de '+n+' concluídas"><span style="width:'+pct+'%"></span></div>'+corpo;
+    return '<p class="hint">'+feitas+' de '+n+' '+plural(n,'etapa concluída','etapas concluídas')+' · '+(cronoEscopo==='todo'?'projeto completo':'fase atual')+'</p><div class="tcc-prog" title="'+feitas+' de '+n+' concluídas"><span style="width:'+pct+'%"></span></div>'+corpo;
   }
 
   function renderOrientacoes(){
@@ -3367,11 +3490,12 @@ window.__setBarraTema=function(cor){
       var ehUltima=(o.id===idUltima);
       return '<div class="oitem'+(ehUltima?' ultima':'')+(d!=null&&d>0?' futura':'')+'">'
         +'<div class="odate"><b>'+(o.date?fmtDate(o.date):'sem data')+'</b>'
-          +(d!=null?'<span>'+(d>0?'marcada · ':'')+relLabel(d)+'</span>':'')+'</div>'
-        +'<div class="omain">'
+          +(d!=null?'<span>'+(o.agendada?'agendada · ':'')+relLabel(d)+'</span>':'')+'</div>'
+        +'<div class="omain">'+(o.agendada&&d!=null&&d<0?'<p class="hint">Data passada: registre o resultado ou ajuste o agendamento.</p>':'')
           +(o.combinado?'<div class="olabel">O que foi conversado</div><div class="otxt">'+esc(o.combinado)+'</div>':'')
-          +(o.proximos?'<div class="oprox">'+(ehUltima?'<span class="obadge">próximos passos</span>':'<div class="olabel">Próximos passos</div>')
+          +(o.proximos?'<div class="oprox">'+'<div class="olabel">Encaminhamentos registrados</div>'
               +'<div class="otxt">'+esc(o.proximos)+'</div></div>':'')
+          +'<button class="btn-ghost sm" data-act="orient-tarefa" data-id="'+esc(o.id)+'">Adicionar encaminhamento</button>'
           +(!o.combinado && !o.proximos?'<div class="otxt" style="color:var(--faint)">Sem anotações.</div>':'')
         +'</div>'
         +'<div class="eacts"><button class="icon-btn" data-act="oredit" data-id="'+esc(o.id)+'" '
@@ -3433,6 +3557,7 @@ window.__setBarraTema=function(cor){
         +(n.texto ? esc(n.texto).replace(/\n/g,'<br>') : '<span class="nota-vazia">(nota vazia)</span>')+'</div>'
       +(lnk?'<a class="nota-link" href="'+esc(lnk)+'" target="_blank" rel="noopener" '
         +'title="'+esc(lnk)+'">'+svg(IC.link,12)+'<span>'+esc(rotuloLink(lnk))+'</span></a>':'')
+      +'<details class="nota-destino"><summary>Usar nota</summary><button data-act="nota-tarefa" data-id="'+esc(n.id)+'">Transformar em tarefa</button><button data-act="nota-leitura" data-id="'+esc(n.id)+'">Adicionar às leituras</button><button data-act="nota-orientacao" data-id="'+esc(n.id)+'">Levar à orientação</button></details>'
       +'<div class="nota-acoes">'
         +'<div class="nota-pal">'
           +'<button class="nota-palbtn'+(aberta?' on':'')+'" data-act="mural-paleta" data-id="'+esc(n.id)+'" '
@@ -3539,7 +3664,7 @@ window.__setBarraTema=function(cor){
     var sTcc=subjectTcc();
     var leituras=sTcc?leiturasDe(sTcc.id):[];
     var avalTcc=sTcc?textsOf(sTcc.id).filter(ehAval):[];
-    var nFeitas=0; tcc.etapas.forEach(function(e){ if(e.status==='done') nFeitas++; });
+    var nFeitas=0; etapasVisiveis().forEach(function(e){ if(e.status==='done') nFeitas++; });
 
     var lnk = safeUrl(tcc.driveLink || (sTcc?sTcc.driveLink:''));
     var drive = lnk
@@ -3552,17 +3677,18 @@ window.__setBarraTema=function(cor){
       +(tcc.orientadora?'<p class="tcc-orient">Orientação: <b>'+esc(tcc.orientadora)+'</b></p>':'')
       +'</div>'
       +'<button class="icon-btn" data-act="tccedit" title="Configurar">'+SVG_GEAR+'</button></div>'
-      +renderPrazo()
+      +renderFases()+renderPrazo()+(tcc.revisarFases?'<p class="hint">Organização inicial: etapas posteriores à entrega de PP1 foram agrupadas em PP2. Revise a fase de cada etapa; as datas foram mantidas. <button class="link-btn" data-act="fases-revisadas">Entendi</button></p>':'')
       +(drive?'<div class="subj-chips">'+drive+'</div>':'')
       +'</div>';
 
+    h+=renderPesquisa()+renderTarefas();
     h+='<section class="tcc-sec"><div class="tcc-sh">'
       +'<h3 class="tcc-col"><button class="tcc-colbtn" data-act="cronotoggle" aria-expanded="'+(cronoAberto?'true':'false')+'">'
         +'<span class="tcc-chev'+(cronoAberto?' aberto':'')+'">'+SVG_CARET+'</span>Etapas e cronograma</button></h3>'
-      +(tcc.etapas.length?'<span class="conta">'+nFeitas+'/'+tcc.etapas.length+' concluídas</span>':'')
+      +(tcc.etapas.length?'<span class="conta">'+nFeitas+'/'+etapasVisiveis().length+' concluídas</span>':'')
       +(cronoAberto?('<div class="dir">'
         +(tcc.etapas.length
-          ? '<div class="seg" id="cronoseg">'
+          ? '<div class="seg"><button data-act="escopo" data-m="fase" aria-pressed="'+(cronoEscopo==='fase')+'">Fase atual</button><button data-act="escopo" data-m="todo" aria-pressed="'+(cronoEscopo==='todo')+'">Projeto completo</button></div><button class="btn-ghost sm" data-act="hoje" aria-pressed="'+cronoHoje+'">'+(cronoHoje?'Ver período completo':'Ir para hoje')+'</button><div class="seg" id="cronoseg">'
               +'<button data-act="crono" data-m="gantt" aria-pressed="'+(cronoModo==='gantt')+'"'+(cronoModo==='gantt'?' class="on"':'')+'>'+svg(IC.cal,13)+' Barras</button>'
               +'<button data-act="crono" data-m="lista" aria-pressed="'+(cronoModo==='lista')+'"'+(cronoModo==='lista'?' class="on"':'')+'>'+svg(IC.list,13)+' Lista</button>'
             +'</div>'
@@ -3589,6 +3715,7 @@ window.__setBarraTema=function(cor){
       +'<div class="dir">'+(tcc.orientacoes.length?'<button class="btn-ghost sm" data-act="ornova">'+svg(IC.plus,14)+' Registro</button>':'')+'</div>'
       +'</div>'+renderOrientacoes()+'</section>';
 
+    if(!sTcc){h+='<section class="tcc-sec"><div class="tcc-sh"><h3>Leituras do trabalho</h3><div class="dir"><button class="btn-ghost sm" data-act="leitura-nova">+ Leitura</button></div></div><p class="hint">Reúna as referências aqui ou adicione uma leitura a partir do mural.</p></section>';}
     if(leituras.length){
       var lidos=0; leituras.forEach(function(t){ if(t.status==='lido') lidos++; });
       h+='<section class="tcc-sec"><div class="tcc-sh"><h3>Leituras d'+(/^[aeiou]/i.test(rotuloTcc())?'a ':'o ')+esc(rotuloTcc())+'</h3>'
@@ -3653,7 +3780,7 @@ window.__setBarraTema=function(cor){
       var restantes=ETAPAS_SUGERIDAS.length-1-i;
       var fim=Math.min(Math.max(alvo, ini+1), dias-restantes);
       usados=fim;
-      tcc.etapas.push(normEtapa({name:base.name, start:n2d(t0+ini*DIA), end:n2d(t0+(fim-1)*DIA)}));
+      tcc.etapas.push(normEtapa({fase:tcc.faseAtual,name:base.name, start:n2d(t0+ini*DIA), end:n2d(t0+(fim-1)*DIA)}));
     });
     persist(); renderTcc();
   }
@@ -3719,6 +3846,7 @@ window.__setBarraTema=function(cor){
        configurar sincronia nenhuma. */
     else if(precisaLembrete())      t={txt:'Guardar uma cópia', ic:IC.alert, cls:'warn'};
     else                            t={txt:'Seus dados',        ic:IC.save,  cls:''};
+    document.querySelectorAll('[data-salvamento]').forEach(function(el){el.textContent=resumoSalvamento();});
     b.className='btn-ghost sm file-btn '+t.cls;
     b.innerHTML=svg(t.ic,14)+' <span class="file-lbl">'+esc(t.txt)+'</span>';
     anunciar(t.txt, true);
@@ -3739,6 +3867,13 @@ window.__setBarraTema=function(cor){
      duas linhas de uma tela pequena. */
   function atalhos(html){ return isNarrow() ? '' : html; }
   // o rodapé para de prometer que está salvo quando não está
+  function resumoSalvamento(){
+    if(naoSalva)return 'GRAVAÇÃO BLOQUEADA — baixar uma cópia';
+    var base='salvo neste navegador';
+    if(syncToken&&gistId){if(syncState==='erro')return base+' · erro ao sincronizar';if(syncState==='conflito')return base+' · sincronização precisa de revisão';return base+(syncBusy||syncTimer?' · sincronização pendente':' · sincronização com GitHub ativada');}
+    if(fileHandle)return base+' · arquivo '+(fileState==='on'?'conectado':'precisa de atenção');
+    return 'salvo só neste navegador';
+  }
   function textoSalvo(comDica){
     if(naoSalva) return ' · <b class="nao-salvo">GRAVAÇÃO BLOQUEADA — baixar uma cópia</b>';
     /* Antes isto era só texto mandando usar um botão chamado "Exportar" que
@@ -3747,7 +3882,7 @@ window.__setBarraTema=function(cor){
        destaque no painel "Seus dados" (ícone no alto) e com o lembrete que
        aparece quando a cópia está atrasada. O parâmetro comDica fica sem uso,
        mantido só para não mexer nas chamadas. */
-    return ' · salvo <b>só neste navegador</b>'
+    return ' · <span data-salvamento>'+esc(resumoSalvamento())+'</span>'
       /* Instalar continua no rodapé: é o único lugar fixo em qualquer tela — o
          convite do alto some depois de dispensado. */
       +(podeInstalar()?' · <button type="button" class="link-btn" data-act="inst-rodape">instalar como app</button>':'');
@@ -4077,7 +4212,7 @@ window.__setBarraTema=function(cor){
   }
   function temConteudoVivo(){
     return !!(subjects.length || texts.length
-      || (tcc && ((tcc.etapas&&tcc.etapas.length) || (tcc.orientacoes&&tcc.orientacoes.length) || (tcc.mural&&tcc.mural.length) || tcc.titulo)));
+      || (tcc && ((tcc.etapas&&tcc.etapas.length) || (tcc.orientacoes&&tcc.orientacoes.length) || (tcc.mural&&tcc.mural.length) || tcc.titulo || (tcc.tarefas&&tcc.tarefas.length) || (tcc.pesquisa&&Object.keys(tcc.pesquisa).some(function(k){return !!tcc.pesquisa[k];})))));
   }
   /* Arquivar NÃO apaga: move o semestre inteiro para a lista e deixa a mesa
      limpa. Restaurar faz o caminho de volta, arquivando antes o que estiver na
@@ -4686,6 +4821,7 @@ window.__setBarraTema=function(cor){
       tcc.driveLink=g('c_drv').trim();
       tcc.prazoLabel=g('c_plbl').trim()||'Entrega final';
       tcc.prazo=isoOk(g('c_prz'))?g('c_prz'):'';
+      var fase=tcc.fases.filter(function(f){return f.id===tcc.faseAtual;})[0];fase.nome=tcc.prazoLabel;fase.prazo=tcc.prazo;
       closeModal(); persist(); renderTcc();
     }
     overlay.querySelector('[data-x]').addEventListener('click', closeModal);
@@ -4704,6 +4840,7 @@ window.__setBarraTema=function(cor){
         +'<span class="err-msg" id="e_err" style="display:none">O nome da etapa é obrigatório.</span></div>'
       +'<div class="row-2"><div class="field"><label for="e_ini">Começa em</label><input id="e_ini" type="date" value="'+v(b.start)+'"></div>'
       +'<div class="field"><label for="e_fim">Termina em</label><input id="e_fim" type="date" value="'+v(b.end)+'"></div></div>'
+      +'<div class="field"><label for="e_fase">Fase</label><select id="e_fase">'+faseOptions(b.fase||tcc.faseAtual)+'</select></div>'
       +'<div class="field"><label for="e_st">Status</label><select id="e_st">'+opts(ETAPA,b.status)+'</select></div>'
       +'<div class="field"><label for="e_notes">Notas (opcional)</label><textarea id="e_notes" rows="2" placeholder="O que precisa acontecer nesta etapa…">'+v(b.notes)+'</textarea></div>'
       +'<div class="field"><span class="fake-label">Subtarefas (opcional)</span>'
@@ -4717,7 +4854,7 @@ window.__setBarraTema=function(cor){
       +'</div>';
     var overlay=buildOverlay(html);
     /* Copia de trabalho: sair pelo Cancelar nao pode ter mexido na etapa. */
-    var itens=(b.itens||[]).map(function(i){ return {id:i.id, txt:i.txt, ok:!!i.ok}; });
+    var itens=(b.itens||[]).map(function(i){ return Object.assign({},i); });
     var caixa=document.getElementById('e_itens');
     function pintarItens(){
       if(!itens.length){
@@ -4767,7 +4904,7 @@ window.__setBarraTema=function(cor){
          assim vale: e frustrante digitar, salvar e ver o item sumir. */
       var pend=document.getElementById('e_item_novo').value.trim();
       if(pend) itens.push({id:'', txt:pend, ok:false});
-      var dados={name:nome, start:g('e_ini'), end:g('e_fim'), status:g('e_st'), notes:g('e_notes').trim(), itens:itens};
+      var dados={fase:g('e_fase'), name:nome, start:g('e_ini'), end:g('e_fim'), status:g('e_st'), notes:g('e_notes').trim(), itens:itens};
       if(existing) Object.assign(existing, normEtapa(Object.assign({id:existing.id}, dados)));
       else tcc.etapas.push(normEtapa(dados));
       closeModal(); persist(); renderTcc();
@@ -4794,11 +4931,12 @@ window.__setBarraTema=function(cor){
     var html='<div class="modal" role="dialog" aria-modal="true">'
       +'<div class="modal-head"><h2>'+(existing?'Editar orientação':'Registrar orientação')+'</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +'<div class="field"><label for="o_date">Data da conversa</label><input id="o_date" type="date" value="'+v(b.date)+'"></div>'
-      +'<div class="field"><label for="o_comb">O que foi conversado</label>'
+      +'<div class="field"><label for="o_tipo">Tipo de registro</label><select id="o_tipo"><option value="registro">Conversa realizada</option><option value="agendada"'+(b.agendada?' selected':'')+'>Reunião agendada</option></select></div>'
+      +'<div class="field"><label for="o_comb">O que foi conversado / pauta</label>'
         +'<textarea id="o_comb" rows="3" placeholder="Comentários sobre o texto, mudanças de rumo, bibliografia indicada…">'+v(b.combinado)+'</textarea></div>'
       +'<div class="field"><label for="o_prox">Próximos passos</label>'
         +'<textarea id="o_prox" rows="3" placeholder="O que ficou combinado para a próxima vez.">'+v(b.proximos)+'</textarea>'
-        +'<span class="hint">Os passos do registro mais recente ficam destacados na aba.</span></div>'
+        +'<span class="hint">Registro histórico. Para acompanhar uma ação até a conclusão, use Adicionar encaminhamento.</span></div>'
       +'<span class="err-msg" id="o_err" style="display:none">Preencha ao menos a data ou uma anotação.</span>'
       +(existing?'<div class="zona-risco"><div><b>Remover este registro</b>'
         +'<span class="hint">Apaga as anotações deste registro. Irreversível.</span></div>'
@@ -4808,7 +4946,7 @@ window.__setBarraTema=function(cor){
     var overlay=buildOverlay(html);
     function salvar(){
       var g=function(id){ return document.getElementById(id).value; };
-      var dados={date:g('o_date'), combinado:g('o_comb').trim(), proximos:g('o_prox').trim()};
+      var dados={agendada:g('o_tipo')==='agendada', date:g('o_date'), combinado:g('o_comb').trim(), proximos:g('o_prox').trim()};
       if(!dados.date && !dados.combinado && !dados.proximos){
         var av=document.getElementById('o_err');
         if(av) av.style.display='';
@@ -4888,6 +5026,7 @@ window.__setBarraTema=function(cor){
   function tccActions(e){
     var el=e.target.closest('[data-act]'); if(!el) return;
     var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
+    if(novasAcoesTcc(act,id,el)) return;
     if(act==='tccedit'){ openTccModal(); return; }
     if(act==='etnova'){ openEtapaModal(null); return; }
     if(act==='etsugerir'){ criarEtapasSugeridas(); return; }
@@ -5111,7 +5250,7 @@ window.__setBarraTema=function(cor){
       +'<p>Este tracker organiza as leituras de cada matéria e indica se elas estão em dia. Nenhum recurso é obrigatório.</p>'
 
       +bloco('Onde ficam os dados?',
-        '<p>No <b>navegador deste aparelho</b>. Nada é enviado a servidor algum e ninguém mais tem acesso ao conteúdo — nem quem desenvolveu o tracker.</p>'
+        '<p>No <b>navegador deste aparelho</b>. Se você ativar a sincronização, uma cópia também é enviada à sua conta do GitHub. Sem sincronização, o conteúdo permanece neste aparelho.</p>'
         +'<p>A contrapartida: <b>limpar os dados do navegador apaga tudo</b>, e a troca de aparelho não leva nada junto. Daí o lembrete periódico para <b>baixar uma cópia de segurança</b>, um arquivo capaz de restaurar todo o conteúdo depois.</p>'
         +'<p>O painel <b>Seus dados</b> fica no alto da tela e reúne também a sincronização automática e a opção de apagar tudo.</p>')
 
@@ -5142,7 +5281,7 @@ window.__setBarraTema=function(cor){
         +'<p>Com os dias cadastrados, o botão <b>↺</b> de cada leitura passa a adiá-la para a <b>próxima aula</b> em vez de somar sete dias — útil quando uma aula é cancelada.</p>')
 
       +bloco('O que é a aba do trabalho final?',
-        '<p>Um espaço separado para o trabalho de conclusão: etapas com prazo, registro das orientações e contagem regressiva até a entrega.</p>'
+        '<p>Um espaço para a pesquisa: fases com entregas independentes, etapas, mural e orientações. Próximas tarefas reúne subtarefas e encaminhamentos; datas são opcionais. Uma tarefa vinculada a uma etapa é a mesma subtarefa nos dois lugares.</p>'
         +'<p>A aba vem <b>desligada</b>. Pode ser ativada em ☰ → Este app, ou automaticamente ao marcar uma matéria como o '+tcz+' no menu dela. No mesmo lugar é possível renomeá-la: monografia, dissertação, tese.</p>')
 
       +bloco('E ao fim do semestre?',
@@ -5295,7 +5434,7 @@ window.__setBarraTema=function(cor){
 
     var html='<div class="modal" role="dialog" aria-modal="true">'
       +'<div class="modal-head"><h2>Seus dados</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      +'<p>Todo o conteúdo registrado fica guardado <b>só neste navegador</b>: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
+      +'<p>Todo o conteúdo registrado fica guardado <b>neste navegador</b>; com a sincronização ativada, há também uma cópia no GitHub: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
       +estadoBkp
       +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar uma cópia</button>'
       +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar de uma cópia</button></div>'
