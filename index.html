@@ -1013,6 +1013,26 @@ body.com-teclado .app{padding-bottom:56vh;}
 .pesquisa-box,.tarefas-box{border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-top:14px}.pesquisa-box summary{cursor:pointer;font-family:var(--serif);font-size:17px}.pesquisa-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.pesquisa-grid p{white-space:pre-wrap;margin:4px 0;font-size:14px;overflow-wrap:anywhere}.pesquisa-grid b{color:var(--ink-soft);font-size:12px}
 .tarefas-box .tcc-sh{margin-bottom:5px}.task-list{list-style:none;padding:0;margin:10px 0 0}.task-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.task-row input{margin-top:4px;accent-color:var(--wine);width:18px;height:18px}.task-row label{flex:1;overflow-wrap:anywhere}.task-row small{display:block;color:var(--ink-soft);margin-top:4px}.task-row.done label{text-decoration:line-through;opacity:.65}.task-row button{flex-shrink:0}.task-sub{color:var(--ink-soft);font-size:13px;margin:0}.task-options{margin:14px 0}.task-options summary{cursor:pointer;margin-bottom:12px}.nota-destino{margin-top:10px;font-size:12px}.nota-destino summary{cursor:pointer}.nota-destino button{display:block;background:transparent;border:0;color:inherit;padding:7px 0;text-align:left;cursor:pointer}.gcell-l{width:230px;flex-basis:230px}.gname .gtitulo{white-space:normal}.gbar{min-height:14px}.tcc-fases button{white-space:normal;height:auto;min-height:38px;padding:8px 10px;line-height:1.4}.pesquisa-box .btn-ghost{margin-top:8px}
 @media(max-width:600px){.pesquisa-grid{grid-template-columns:1fr}.gcell-l{width:160px;flex-basis:160px}.tarefas-box,.pesquisa-box{padding:12px}.task-row{gap:7px}.tcc-fases button{flex:1}.tcc-sh .dir{gap:6px}}
+
+/* V0.27: controles quebram em linhas; apenas o gráfico rola lateralmente. */
+.tcc-fases .btn-ghost.sm{height:auto;min-height:44px;padding:8px 10px;line-height:1.4;justify-content:center;overflow-wrap:anywhere}
+.gantt-in{min-width:570px}
+@media(max-width:950px){
+  .tcc-sh .dir{flex-wrap:wrap;min-width:0}
+  .tcc-sh .dir .seg{flex:1 1 140px;min-width:0}
+  .tcc-sh .dir > .btn-ghost{flex:1 1 auto;justify-content:center}
+  .gantt-in{min-width:570px}
+  .gbar{height:36px;min-height:36px;border-top:10px solid transparent;border-bottom:10px solid transparent;background-clip:padding-box}
+  .nota-destino summary{min-height:36px;line-height:36px}
+  .nota-destino button{min-height:40px;width:100%}
+  .nota-palbtn{min-height:36px;min-width:36px;justify-content:center}
+  .mural-add .mcor{width:32px;height:32px}
+  .nota-menu{display:grid;grid-template-columns:repeat(3,28px)}
+  .nota-menu .mcor.mini{width:28px;height:28px}
+}
+@media(max-width:600px){
+  .gantt-in{min-width:460px}
+}
 </style>
 </head>
 <body>
@@ -1220,7 +1240,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.26';
+  var APP_VERSAO = '0.27';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
