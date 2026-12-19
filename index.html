@@ -467,6 +467,10 @@ body.com-teclado .app{padding-bottom:56vh;}
 .ac-nome{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 @media (max-width:380px){ .acentos{grid-template-columns:repeat(2,1fr);} }
 
+.settings-dialog .settings-group-title{font-family:var(--sans);font-size:15px;font-weight:600;line-height:1.35;color:var(--ink);margin:0 0 6px}
+.settings-dialog .settings-save-note{font-size:12px;line-height:1.4;color:var(--ink-soft);margin:0 0 14px}
+.settings-dialog .settings-field-label{font-size:13px;font-weight:600;margin:10px 0 4px;color:var(--ink)}
+.settings-dialog .settings-group-title:not(:first-child){border-top:1px solid var(--line);padding-top:15px;margin-top:18px;margin-bottom:12px}
 .pref-sep{display:flex; align-items:center; gap:10px; margin:20px 0 4px; color:var(--faint);
   font-size:11px; letter-spacing:.09em; text-transform:uppercase;}
 .pref-sep::before, .pref-sep::after{content:""; height:1px; background:var(--line); flex:1;}
@@ -1303,7 +1307,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.29';
+  var APP_VERSAO = '0.30';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -1482,6 +1486,7 @@ window.__setBarraTema=function(cor){
     sun:'<circle cx="8" cy="8" r="2.9"/><path d="M8 1.3v1.5M8 13.2v1.5M14.7 8h-1.5M2.8 8H1.3M12.7 3.3l-1.05 1.05M4.35 11.65L3.3 12.7M12.7 12.7l-1.05-1.05M4.35 4.35L3.3 3.3"/>',
     cal:'<rect x="2.4" y="3.6" width="11.2" height="10" rx="1.6"/><path d="M2.4 6.6h11.2M5.4 2.3v2.4M10.6 2.3v2.4"/>',
     pasta:'<path d="M2.2 12.4V4.2c0-.6.5-1.1 1.1-1.1h3l1.6 1.9h4.8c.6 0 1.1.5 1.1 1.1v6.3c0 .6-.5 1.1-1.1 1.1H3.3c-.6 0-1.1-.5-1.1-1.1z"/>',
+    settings:'<path d="M6.4 2.2h3.2l.4 1.8 1.1.6 1.8-.5 1.6 2.8-1.4 1.2v1.2l1.4 1.2-1.6 2.8-1.8-.5-1.1.6-.4 1.8H6.4L6 13.5l-1.1-.6-1.8.5-1.6-2.8 1.4-1.2V8.1L1.5 6.9l1.6-2.8 1.8.5L6 4z"/><circle cx="8" cy="8.8" r="2.3"/>',
     menu:'<path d="M2.6 4.2h10.8M2.6 8h10.8M2.6 11.8h10.8"/>',
     list:'<path d="M5.6 4.4h7.9M5.6 8h7.9M5.6 11.6h7.9M2.7 4.4h.01M2.7 8h.01M2.7 11.6h.01"/>',
     clock:'<circle cx="8" cy="8" r="5.7"/><path d="M8 4.9V8l2.1 1.5"/>',
@@ -3255,7 +3260,7 @@ window.__setBarraTema=function(cor){
     weekEl.innerHTML=stats+body;
     renderStatusMenu();
     foot.innerHTML='Visão geral de todas as matérias · ritmo de leitura: '+pace+' min por página'
-      +' (ajuste no menu ☰)'+textoSalvo(false)+'<br>'
+      +' (ajuste nas Configurações)'+textoSalvo(false)+'<br>'
       +atalhos('<span class="kbd">n</span> novo texto · <span class="kbd">s</span> alternar visão'
       +(tccLigado()?' · <span class="kbd">t</span> '+esc(rotuloTcc()):'')+' · <span class="kbd">Esc</span> fechar')
       +selo();
@@ -5071,10 +5076,11 @@ window.__setBarraTema=function(cor){
       var fill = grad ? fundoGradiente(pct) : STATUS.lendo.dot;
       return '<span class="pbar'+(grad?' grad':'')+'" style="max-width:none"><span style="width:'+pct+'%;background:'+fill+'"></span></span>';
     };
-    var html='<div class="modal" role="dialog" aria-modal="true">'
-      +'<div class="modal-head"><h2>Preferências</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
+    var html='<div class="modal settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">'
+      +'<div class="modal-head"><h2 id="settings-dialog-title">Configurações</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +installPanel.html()
-      +'<div class="pref-sep" role="separator"><span>Cores</span></div>'
+      +'<p class="settings-save-note">As alterações de configuração são salvas automaticamente.</p>'
+      +'<h3 class="settings-group-title">Aparência</h3>'
       +'<div class="field"><span class="fake-label">Cor de destaque</span>'
         +'<div class="acentos" role="radiogroup" aria-label="Cor de destaque">'
         +ACENTO_ORDEM.map(function(k){
@@ -5096,12 +5102,12 @@ window.__setBarraTema=function(cor){
         +'<option value="0"'+(!contornos?' selected':'')+'>Desligados</option></select>'
         +'<span class="hint">Contorna a avaliação na cor dela e o próximo texto na cor do status.</span>'
         +'<div class="pref-anel" id="anelDemo"></div></div>'
-      +'<div class="pref-sep" role="separator"><span>Leitura</span></div>'
+      +'<h3 class="settings-group-title">Preferências de leitura</h3>'
       +'<div class="field"><label for="p_pace">Ritmo de leitura</label>'
         +'<select id="p_pace">'+[2,3,4,5].map(function(v){
             return '<option value="'+v+'"'+(pace===v?' selected':'')+'>'+v+' min por página</option>'; }).join('')
         +'</select><span class="hint">Usado para estimar quanto tempo falta de leitura.</span></div>'
-      +'<div class="pref-sep" role="separator"><span>Este app</span></div>'
+      +'<h3 class="settings-group-title">Organização do aplicativo</h3>'
       +'<div class="row-2"><div class="field"><label for="p_titulo">Nome do app</label>'
         +'<input id="p_titulo" maxlength="60" value="'+esc(appCfg.titulo)+'" placeholder="Tracker de Leituras">'
         +'<span class="hint">Aparece no cabeçalho, na aba do navegador e no atalho da tela de início.</span></div>'
@@ -5115,7 +5121,7 @@ window.__setBarraTema=function(cor){
       +'<div class="field"><label for="p_tccnome">Como chamar</label>'
         +'<input id="p_tccnome" maxlength="24" value="'+esc(rotuloTcc())+'" placeholder="TCC">'
         +'<span class="hint">TCC, monografia, dissertação, tese…</span></div></div>'
-      +'<div class="pref-sep" role="separator"><span>Semestres</span></div>'
+      +'<h3 class="settings-group-title">Semestres</h3>'
       +'<div class="zona-semestre"><div><b>Fechar o semestre</b>'
         +'<span class="hint">Guarda tudo o que está aqui e deixa a mesa limpa para o próximo. Nada é apagado.</span></div>'
         +'<button class="btn-ghost" id="p_arquivos">'+svg(IC.pasta,15)+' Semestres'
@@ -5253,14 +5259,14 @@ window.__setBarraTema=function(cor){
 
       +bloco('O que é a aba do trabalho final?',
         '<p>Um espaço para a pesquisa: fases com entregas independentes, etapas, mural e orientações. Próximas tarefas reúne subtarefas e encaminhamentos; datas são opcionais. Uma tarefa vinculada a uma etapa é a mesma subtarefa nos dois lugares.</p>'
-        +'<p>A aba vem <b>desligada</b>. Pode ser ativada em ☰ → Este app, ou automaticamente ao marcar uma matéria como o '+tcz+' no menu dela. No mesmo lugar é possível renomeá-la: monografia, dissertação, tese.</p>')
+        +'<p>A aba vem <b>desligada</b>. Pode ser ativada em Configurações → Organização do aplicativo, ou automaticamente ao marcar uma matéria como o '+tcz+' no menu dela. No mesmo lugar é possível renomeá-la: monografia, dissertação, tese.</p>')
 
       +bloco('E ao fim do semestre?',
-        '<p>Menu ☰ → <b>Semestres</b> → "Fechar e começar um novo". Todo o conteúdo em tela é guardado por inteiro e a área fica livre para o semestre seguinte.</p>'
+        '<p>Configurações → <b>Semestres</b> → "Fechar e começar um novo". Todo o conteúdo em tela é guardado por inteiro e a área fica livre para o semestre seguinte.</p>'
         +'<p>Nada é apagado: os semestres guardados ficam listados ali e podem ser trazidos de volta a qualquer momento pelo <b>Restaurar</b>.</p>')
 
       +bloco('É possível usar como aplicativo?',
-        '<p>Sim. Abra <b>Menu e preferências → Aplicativo</b>. Use Instalar aplicativo quando disponível ou Como instalar para consultar as orientações do seu dispositivo.</p>')
+        '<p>Sim. Abra <b>Configurações → Aplicativo</b>. Use Instalar aplicativo quando disponível ou Como instalar para consultar as orientações do seu dispositivo.</p>')
 
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
@@ -5586,7 +5592,7 @@ window.__setBarraTema=function(cor){
           +'<button class="btn-ghost sm" id="fileBtn"></button>'
           +'<span id="avisos" class="sr-only" role="status" aria-live="polite"></span>'
           +'<button class="icon-toggle" id="helpBtn" title="Ajuda" aria-label="Ajuda">?</button>'
-          +'<button class="icon-toggle" id="prefsBtn" title="Menu e preferências" aria-label="Menu e preferências">'+svg(IC.menu,17)+'</button>'
+          +'<button class="icon-toggle" id="prefsBtn" title="Configurações" aria-label="Configurações">'+svg(IC.settings,18)+'</button>'
           +'<button class="icon-toggle" id="theme" title="Modo escuro" aria-label="Modo escuro"></button></div>'
       +'</div>'
       +'<div class="subjects" id="subjects"></div>'
