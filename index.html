@@ -1080,6 +1080,7 @@ body.com-teclado .app{padding-bottom:56vh;}
 @media(max-width:350px){.read-header .hero-line{padding-right:86px}}
 </style>
 <link rel="stylesheet" href="./suite-ui.css">
+<script src="./suite-sync.js"></script>
 <script src="./suite-ui.js"></script>
 </head>
 <body>
@@ -1997,10 +1998,10 @@ window.__setBarraTema=function(cor){
     try{ localStorage.removeItem(SYNC_KEY); }catch(e){}
   }
 
-  function gh(caminho, opts){
+  function ghRaw(caminho, opts, token){
     opts=opts||{};
     var req={ method:opts.method||'GET',
-      headers:{ 'Authorization':'Bearer '+syncToken,
+      headers:{ 'Authorization':'Bearer '+token,
                 'Accept':'application/vnd.github+json',
                 'X-GitHub-Api-Version':'2022-11-28' } };
     if(opts.body){ req.body=JSON.stringify(opts.body); req.headers['Content-Type']='application/json'; }
@@ -2011,6 +2012,17 @@ window.__setBarraTema=function(cor){
       if(!r.ok) throw new Error('O GitHub respondeu com erro '+r.status+'.');
       return r.json();
     });
+  }
+  var transporteProtegido;
+  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:GIST_FILE,raw:ghRaw,getToken:function(){return syncToken},validate:payloadCompleto}));}
+  function gh(caminho,opts){return transporte().request(caminho,opts||{});}
+  function protegerSincronizacao(){
+    if(syncBusy||!syncChecked||!gistId||dataUpdatedAt!==lastSyncedAt||naoSalva)return;
+    if(!confirm('Criar uma cópia criptografada separada? Atualize todos os aparelhos e reconecte os que continuam na cópia antiga. O Gist antigo será preservado; use o mesmo token para abrir a cópia protegida.'))return;
+    var id=gistId,token=syncToken,marca=dataUpdatedAt;syncBusy=true;syncChecked=false;renderFileBtn();
+    return transporte().migrate(id,marca,function(){return gistId===id&&syncToken===token&&dataUpdatedAt===marca&&!naoSalva;}).then(function(result){
+      gistId=result.id;syncAt=nowISO();saveSync();syncState='on';syncBusy=false;syncChecked=true;toastSync('Cópia protegida conferida. A versão antiga permanece guardada.');abrirModalArquivo();
+    }).catch(syncFalhou);
   }
   function conteudoDoGist(g){
     var f=g && g.files && g.files[GIST_FILE];
@@ -2025,7 +2037,7 @@ window.__setBarraTema=function(cor){
      exatamente como fica o aparelho que acabou de fechar o semestre. Exigir
      matérias fazia o outro aparelho recusar essa atualização para sempre. */
   function payloadCompleto(obj){
-    return !!obj && typeof obj==='object' && temChave(obj,'subjects') && temChave(obj,'texts');
+    return !!obj && typeof obj==='object' && Array.isArray(obj.subjects) && Array.isArray(obj.texts);
   }
   function aplicarRemoto(obj){
     if(!payloadCompleto(obj)) return false;
@@ -2049,16 +2061,19 @@ window.__setBarraTema=function(cor){
   }
 
   function syncEnviar(forcar){
-    if(syncState==='off' || !syncToken || !gistId) return Promise.resolve();
-    syncBusy=true; syncChecked=false; renderFileBtn();
+    if(syncBusy||syncState==='off' || !syncToken || !gistId || naoSalva) return Promise.resolve();
+    var tokenInicial=syncToken,gistInicial=gistId;syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
+      if(tokenInicial!==syncToken||gistInicial!==gistId)throw Error('A conexão mudou. Nenhum dado foi enviado.');
       var remoto=conteudoDoGist(g);
+      if(!payloadCompleto(remoto))throw Error('A cópia na nuvem está incompleta. Nenhum dado foi enviado.');
+      if(forcar){if(!confirm('Substituir a versão da nuvem pela versão local? Uma cópia da nuvem será baixada antes.')){syncBusy=false;renderFileBtn();return;}downloadJson(remoto,'backup-remoto-'+stamp()+'.json');}
       var remotoAt=(remoto&&remoto.updatedAt)||'';
       /* Sem lastSyncedAt não dá para saber se a nuvem mudou — antes isso
          DESLIGAVA a checagem e o envio sobrescrevia tudo em silêncio. Agora o
          desconhecido também vira conflito. */
       var desconhecido = !lastSyncedAt && remotoAt && remotoAt!==dataUpdatedAt;
-      if(!forcar && remotoAt && (desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt))){
+      if(!forcar && (!remotoAt || desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt))){
         syncState='conflito'; syncBusy=false;
         syncMsg='Este aparelho e a nuvem têm versões diferentes.';
         renderFileBtn();
@@ -2066,18 +2081,24 @@ window.__setBarraTema=function(cor){
       }
       var body=corpoDoGist(), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
       return gh('/gists/'+gistId, {method:'PATCH', body:body}).then(function(){
+        if(tokenInicial!==syncToken||gistInicial!==gistId)return;
         lastSyncedAt=sentAt; syncAt=nowISO(); saveSync();
         syncState='on'; syncMsg=''; syncBusy=false; syncChecked=true; renderFileBtn();
         if(dataUpdatedAt!==sentAt) agendarSync();
       });
     }).catch(syncFalhou);
   }
-  function syncBaixar(){
-    if(!syncToken || !gistId) return Promise.resolve();
+  function syncBaixar(jaConfirmado){
+    if(syncBusy||!syncToken || !gistId) return Promise.resolve();
+    var marcaInicial=dataUpdatedAt,tokenInicial=syncToken,gistInicial=gistId;
     syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
       var remoto=conteudoDoGist(g);
+      if(marcaInicial!==dataUpdatedAt||tokenInicial!==syncToken||gistInicial!==gistId)throw Error('O aparelho mudou durante a leitura. Nenhum dado foi substituído.');
       if(!remoto) throw new Error('A cópia na nuvem está vazia ou ilegível.');
+      if(!payloadCompleto(remoto))throw Error('A cópia na nuvem está incompleta. Nenhum dado foi substituído.');
+      if(jaConfirmado&&JSON.stringify(jaConfirmado)!==JSON.stringify(remoto))throw Error('A cópia mudou desde a confirmação. Confira novamente.');
+      if(!jaConfirmado&&temConteudoVivo()&&conteudoDiferente(remoto)){if(!confirmarTroca(remoto)){syncBusy=false;renderFileBtn();return;}downloadJson(payload(),'backup-antes-de-receber-'+stamp()+'.json');}
       if(!aplicarRemoto(remoto)) throw new Error('A cópia na nuvem está incompleta (faltam matérias ou textos) — nada foi baixado.');
       migrarTcc();
       syncState='on'; syncMsg=''; syncBusy=false; syncChecked=!naoSalva;
@@ -2094,16 +2115,17 @@ window.__setBarraTema=function(cor){
   /* Ao abrir: se só a nuvem mudou, baixa; se só este aparelho mudou, envia;
      se os dois mudaram, para e pergunta. */
   function syncAoAbrir(){
-    if(syncState!=='on' || !syncToken || !gistId) return;
-    syncBusy=true; syncChecked=false; renderFileBtn();
+    if(syncBusy||syncState!=='on' || !syncToken || !gistId || naoSalva) return;
+    var tokenInicial=syncToken,gistInicial=gistId,marcaInicial=dataUpdatedAt;syncBusy=true; syncChecked=false; renderFileBtn();
     gh('/gists/'+gistId).then(function(g){
+      if(tokenInicial!==syncToken||gistInicial!==gistId)return;
       var remoto=conteudoDoGist(g);
       if(!payloadCompleto(remoto)) throw new Error('A cópia na nuvem está incompleta — nada foi baixado.');
       var remotoAt=(remoto&&remoto.updatedAt)||'';
-      var localMudou = dataUpdatedAt && lastSyncedAt && dataUpdatedAt!==lastSyncedAt;
-      var remotoMudou = remotoAt && lastSyncedAt && remotoAt!==lastSyncedAt;
+      var localMudou = (!lastSyncedAt&&temConteudoVivo()) || !!(dataUpdatedAt&&lastSyncedAt&&dataUpdatedAt!==lastSyncedAt);
+      var remotoMudou = !lastSyncedAt || remotoAt!==lastSyncedAt;
       syncBusy=false;
-      if(remotoMudou && localMudou){
+      if(remotoMudou && (localMudou||dataUpdatedAt!==marcaInicial||modalOpen())){
         syncState='conflito'; syncMsg='Este aparelho e a nuvem têm versões diferentes.';
         renderFileBtn(); return;
       }
@@ -2121,6 +2143,7 @@ window.__setBarraTema=function(cor){
   /* Conectar: acha um gist já existente desta conta (assim o 2º aparelho
      entra sozinho) ou cria um novo com o que há neste aparelho. */
   function syncConectar(token){
+    if(syncBusy)return;
     token=(token||'').trim();
     if(!token){ alert('O token do GitHub é necessário para conectar.'); return; }
     syncToken=token; syncBusy=true; syncMsg=''; syncChecked=false; syncConnectError=false; renderFileBtn();
@@ -2129,11 +2152,12 @@ window.__setBarraTema=function(cor){
       (lista||[]).forEach(function(g){
         if(!achado && g.files && g.files[GIST_FILE]) achado=g;
       });
-      if(achado){
+      if(achado){return gh('/gists/'+achado.id).then(function(achado){
         /* Conectar o segundo aparelho baixa a nuvem por cima do que está aqui.
            Quando há conteúdo local diferente, isso é uma troca destrutiva como
            qualquer outra: pergunta, e guarda um backup antes. */
         var remoto=conteudoDoGist(achado);
+        if(!payloadCompleto(remoto))throw Error('A cópia encontrada está incompleta. Nenhum dado foi substituído.');
         if(payloadCompleto(remoto) && temConteudoVivo() && conteudoDiferente(remoto)){
           if(!confirmarTroca(remoto)){
             syncToken=''; syncBusy=false; syncState='off'; renderFileBtn();
@@ -2142,10 +2166,10 @@ window.__setBarraTema=function(cor){
           downloadJson(payload(), 'backup-antes-de-conectar-'+stamp()+'.json');
         }
         gistId=achado.id; lastSyncedAt=''; syncState='on'; saveSync();
-        return syncBaixar().then(function(){
+        syncBusy=false;return syncBaixar(remoto).then(function(){
           if(syncState==='on') toastSync('Conectado. Progresso baixado da nuvem.');
         });
-      }
+      });}
       var body=Object.assign({public:false},corpoDoGist()), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
       return gh('/gists', {method:'POST', body:body})
         .then(function(g){
@@ -5398,6 +5422,7 @@ window.__setBarraTema=function(cor){
       +'<div class="modal-head"><h2>Sincronização</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +'<p>Todo o conteúdo registrado fica guardado <b>neste navegador</b>; com a sincronização ativada, há também uma cópia no GitHub: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
       +estadoBkp
+      +(syncToken&&gistId?'<p class="hint2">Novas conexões usam AES-GCM. Preserve o token original. A migração da cópia antiga cria outro Gist e não exclui o anterior.</p><button class="btn-ghost" type="button" data-proteger '+((syncBusy||!syncChecked||dataUpdatedAt!==lastSyncedAt||(transporteProtegido&&transporteProtegido.isProtectedId(gistId)))?'disabled':'')+'>'+((transporteProtegido&&transporteProtegido.isProtectedId(gistId))?'Cópia protegida':'Proteger cópia antiga')+'</button>':'')
       +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar uma cópia</button>'
       +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar de uma cópia</button></div>'
       +'<p class="hint2">A cópia é um arquivo único com matérias, leituras, faltas, progresso e trabalho final. Serve também para migrar de aparelho: basta baixá-la aqui, transferir o arquivo e usar <b>Restaurar</b> no outro aparelho.</p>'
@@ -5423,6 +5448,7 @@ window.__setBarraTema=function(cor){
     if((b=ov.querySelector('[data-abrir]')))       b.addEventListener('click', function(){ conectarArquivo(false); });
     if((b=ov.querySelector('[data-reconectar]')))  b.addEventListener('click', reconectarArquivo);
     if((b=ov.querySelector('[data-desconectar]'))) b.addEventListener('click', desconectarArquivo);
+    if((b=ov.querySelector('[data-proteger]')))b.addEventListener('click',protegerSincronizacao);
     if((b=ov.querySelector('[data-syncon]')))   b.addEventListener('click', function(){
       syncConectar(document.getElementById('sync_tok').value); });
     if((b=ov.querySelector('[data-syncpush]'))) b.addEventListener('click', function(){
