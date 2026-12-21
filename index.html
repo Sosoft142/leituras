@@ -1287,7 +1287,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.33';
+  var APP_VERSAO = '0.34';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -5092,7 +5092,7 @@ window.__setBarraTema=function(cor){
       +'<div class="modal-head"><h2 id="settings-dialog-title">Configurações</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +installPanel.html()
       +'<p class="settings-save-note">As alterações de configuração são salvas automaticamente.</p>'
-      +'<h3 class="settings-group-title">Aparência</h3>'
+      +'<section class="suite-appearance" aria-labelledby="suite-appearance-title"><h3 class="settings-group-title" id="suite-appearance-title">Aparência</h3>'
       +'<div class="field"><span class="fake-label">Cor de destaque</span>'
         +'<div class="acentos" role="radiogroup" aria-label="Cor de destaque">'
         +ACENTO_ORDEM.map(function(k){
@@ -5114,6 +5114,7 @@ window.__setBarraTema=function(cor){
         +'<option value="0"'+(!contornos?' selected':'')+'>Desligados</option></select>'
         +'<span class="hint">Contorna a avaliação na cor dela e o próximo texto na cor do status.</span>'
         +'<div class="pref-anel" id="anelDemo"></div></div>'
+      +'</section>'
       +'<h3 class="settings-group-title">Preferências de leitura</h3>'
       +'<div class="field"><label for="p_pace">Ritmo de leitura</label>'
         +'<select id="p_pace">'+[2,3,4,5].map(function(v){
