@@ -5138,10 +5138,12 @@ window.__setBarraTema=function(cor){
         +'<span class="hint">Guarda tudo o que está aqui e deixa a mesa limpa para o próximo. Nada é apagado.</span></div>'
         +'<button class="btn-ghost" id="p_arquivos">'+svg(IC.pasta,15)+' Semestres'
         +(arquivos.length?' <b>('+arquivos.length+')</b>':'')+'</button></div>'
+      +'<h3 class="settings-group-title">Dados e sincronização</h3><button type="button" class="btn-ghost" id="p_sync">Gerenciar conexão</button>'
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
     ov.querySelector('[data-x]').addEventListener('click', closeModal);
     ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    document.getElementById('p_sync').addEventListener('click',abrirModalArquivo);
     document.getElementById('p_arquivos').addEventListener('click', abrirArquivos);
     var g=document.getElementById('p_grad');
     g.addEventListener('change', function(){
@@ -5381,7 +5383,7 @@ window.__setBarraTema=function(cor){
       sync='<div class="fstat ok">'+svg(IC.check,14)+' Sincronizando com o GitHub'
         +(syncAt?'. Última vez: <b>'+esc(quandoTxt(syncAt))+'</b>':'')+'.</div>'
         +'<p class="hint2">Cada alteração feita aqui aparece nos demais aparelhos. Para ativar em outro, basta informar o mesmo token: a cópia existente é localizada automaticamente.</p>'
-        +'<div class="fileacts"><button class="btn-ghost" data-syncpush>'+svg(IC.up,15)+' Enviar agora</button>'
+        +'<div class="fileacts"><button class="btn-ghost" data-syncpush>'+svg(IC.up,15)+' Sincronizar agora</button>'
         +'<button class="btn-ghost" data-syncpull>'+svg(IC.down,15)+' Baixar da nuvem</button>'
         +'<button class="btn-ghost" data-syncoff>Desconectar</button></div>';
     } else if(conectado && syncState==='conflito'){
@@ -5393,7 +5395,7 @@ window.__setBarraTema=function(cor){
         +(syncState==='erro'?'<div class="fstat warn">'+svg(IC.alert,14)+' '+esc(syncMsg)+'</div>':'')
         +'<div class="field"><label for="sync_tok">Token do GitHub</label>'
         +'<input id="sync_tok" type="password" placeholder="ghp_…" autocomplete="off"></div>'
-        +'<div class="fileacts"><button class="btn-wine" data-syncon>'+svg(IC.sync,15)+' Conectar</button></div>'
+        +'<div class="fileacts"><button class="btn-wine" data-syncon>'+svg(IC.sync,15)+' Conectar e sincronizar</button></div>'
         +'<details class="abnt" open><summary>Como criar o token (uma única vez)</summary>'
         +'<ol class="hint2" style="margin:0 0 10px;padding-left:20px">'
         +'<li>No GitHub: foto do perfil → <b>Settings</b>.</li>'
@@ -5420,15 +5422,15 @@ window.__setBarraTema=function(cor){
 
     var html='<div class="modal" role="dialog" aria-modal="true">'
       +'<div class="modal-head"><h2>Sincronização</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      +'<p>Todo o conteúdo registrado fica guardado <b>neste navegador</b>; com a sincronização ativada, há também uma cópia no GitHub: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
-      +estadoBkp
+      +'<p>Use o mesmo token do GitHub no celular e no computador para conferir seus dados. As alterações também permanecem armazenadas neste aparelho.</p>'
+      +sync
       +(syncToken&&gistId?'<p class="hint2">Novas conexões usam AES-GCM. Preserve o token original. A migração da cópia antiga cria outro Gist e não exclui o anterior.</p><button class="btn-ghost" type="button" data-proteger '+((syncBusy||!syncChecked||dataUpdatedAt!==lastSyncedAt||(transporteProtegido&&transporteProtegido.isProtectedId(gistId)))?'disabled':'')+'>'+((transporteProtegido&&transporteProtegido.isProtectedId(gistId))?'Cópia protegida':'Proteger cópia antiga')+'</button>':'')
-      +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar uma cópia</button>'
-      +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar de uma cópia</button></div>'
-      +'<p class="hint2">A cópia é um arquivo único com matérias, leituras, faltas, progresso e trabalho final. Serve também para migrar de aparelho: basta baixá-la aqui, transferir o arquivo e usar <b>Restaurar</b> no outro aparelho.</p>'
-      +'<details class="fadv" open><summary>Modos automáticos <span class="hint">(avançado)</span></summary>'
-        +'<p class="hint2">Os dois modos abaixo mantêm a cópia sempre atualizada sem intervenção manual. Ambos exigem alguma configuração inicial; a cópia manual acima já garante a proteção dos dados.</p>'
-        +'<h3 class="fsec">Sincronizar entre aparelhos <span class="hint">— precisa de conta no GitHub</span></h3>'+sync
+      +'<h3 class="fsec">Cópia de segurança neste aparelho</h3>'
+      +estadoBkp
+      +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar cópia dos dados</button>'
+      +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar</button></div>'
+      +'<p class="hint2">O arquivo de backup inclui matérias, leituras, faltas, progresso e trabalho final.</p>'
+      +'<details class="fadv"><summary>Outras formas de backup (avançado)</summary>'
         +(sup ? ('<h3 class="fsec">Gravar direto num arquivo <span class="hint">— só no computador</span></h3>'
                 +estado+corpo+(acoes?'<div class="fileacts">'+acoes+'</div>':''))
               : '')
