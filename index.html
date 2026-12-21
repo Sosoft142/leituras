@@ -1262,7 +1262,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.36';
+  var APP_VERSAO = '0.37';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -2630,12 +2630,12 @@ window.__setBarraTema=function(cor){
   }
 
   function currentTexts(){
-    var q=query.trim().toLowerCase();
+    var q=globalThis.RetomarSuite.normalizeSearch(query);
     var out=textsOf(currentSubjectId).filter(function(t){
       if(soPendentes && resolvido(t)) return false;
       if(fTag && t.tags.indexOf(fTag)<0) return false;
       if(!q) return true;
-      return (t.name+' '+(t.originalTitle||'')+' '+(t.author||'')+' '+(t.notes||'')+' '+t.tags.join(' ')).toLowerCase().indexOf(q)>=0;
+      return globalThis.RetomarSuite.normalizeSearch(t.name+' '+(t.originalTitle||'')+' '+(t.author||'')+' '+(t.notes||'')+' '+t.tags.join(' ')).indexOf(q)>=0;
     });
     var chaveNum = numEfetivo(out);
     var dir=sortDir==='asc'?1:-1;
@@ -2846,7 +2846,7 @@ window.__setBarraTema=function(cor){
     // fora da tela de convite a caixa da lista volta a ser uma caixa
     tw.classList.toggle('so-convite', !s && primeiraVez());
     if(!s){
-      panel.innerHTML=''; tagbar.innerHTML=''; foot.innerHTML='';
+      panel.innerHTML=''; tagbar.innerHTML=''; foot.innerHTML=''; document.getElementById('reading-filter-summary').hidden=true;
       tw.innerHTML = primeiraVez() ? bemVindoHtml()
         : '<div class="empty"><p class="empty-big">Nenhuma matéria por aqui.</p>'
           +'<p>O cadastro de leituras começa pela criação de uma matéria'
@@ -2872,9 +2872,11 @@ window.__setBarraTema=function(cor){
     // filtro de tag que não existe nesta matéria esconderia tudo sem aviso
     if(fTag && tags.indexOf(fTag)<0) fTag='';
     if(!tags.length){ tagbar.innerHTML=''; return; }
+    var active=document.activeElement,activeTag=active&&tagbar.contains(active)?active.getAttribute('data-t'):null;
     tagbar.innerHTML='<span class="tagbar-lbl">Tags</span>'+tags.map(function(g){
-      return '<button class="tag-chip'+(fTag===g?' on':'')+'" data-act="tagf" data-t="'+esc(g)+'" aria-pressed="'+(fTag===g)+'">'+esc(g)+'</button>';
-    }).join('')+(fTag?'<button class="tag-chip" data-act="tagclear">'+svg(IC.x,10)+' limpar</button>':'');
+      return '<button class="tag-chip suite-list-chip'+(fTag===g?' on':'')+'" data-act="tagf" data-t="'+esc(g)+'" aria-pressed="'+(fTag===g)+'">'+esc(g)+'</button>';
+    }).join('')+(fTag?'<button class="tag-chip suite-list-reset" data-act="tagclear">'+svg(IC.x,10)+' Limpar tag</button>':'');
+    if(activeTag)Array.prototype.some.call(tagbar.querySelectorAll('[data-t]'),function(b){if(b.getAttribute('data-t')===activeTag){b.focus({preventScroll:true});return true;}});
   }
 
   // ---- render: tabela ----
@@ -3106,20 +3108,23 @@ window.__setBarraTema=function(cor){
       +'<span class="sort-ar" aria-hidden="true" style="opacity:'+(on?1:0.22)+'">'+arrow+'</span></button></th>';
   }
   function renderTable(){
-    var s=findSubject(currentSubjectId); if(!s){ tw.innerHTML=''; return; }
+    var s=findSubject(currentSubjectId); if(!s){ tw.innerHTML=''; document.getElementById('reading-filter-summary').hidden=true; return; }
     var stRef=subjectStatus(s.id);
     curRefIds={}; curRefDiff=stRef.diff;
     stRef.group.forEach(function(t){ curRefIds[t.id]=1; });
 
     var list=currentTexts();
     var totalSubj=textsOf(s.id).length;
+    var summary=document.getElementById('reading-filter-summary');
+    summary.hidden=view!=='subject'||!(query.trim()||fTag||soPendentes);
+    globalThis.RetomarSuite.setResultCount(document.getElementById('reading-filter-count'),globalThis.RetomarSuite.resultCount(list.length,totalSubj,'item','itens'));
     var html='';
     if(list.length===0){
       html='<div class="empty">'+(totalSubj===0
         ? '<p class="empty-big">Nenhum texto nesta matéria ainda.</p><p>Clique em <strong>Adicionar</strong> para começar.</p>'
         : (soPendentes && !query && !fTag
-            ? '<p class="empty-big">Tudo lido nesta matéria.</p><button class="btn-ghost sm" data-act="verpend">Mostrar também os lidos</button>'
-            : '<p class="empty-big">Nenhum texto encontrado.</p><button class="btn-ghost sm" data-act="clearsearch">Limpar busca e filtros</button>'))+'</div>';
+            ? '<p class="empty-big">Tudo lido nesta matéria.</p><button class="btn-ghost sm suite-list-reset" data-act="verpend">Mostrar também os lidos</button>'
+            : '<p class="empty-big">Nenhum texto encontrado.</p><p>Altere a busca ou os filtros para ver mais textos.</p><button class="btn-ghost sm suite-list-reset" data-act="clearsearch">Limpar filtros</button>'))+'</div>';
     } else if(narrow){
       html='<div class="tcards">'+list.map(cardHtml).join('')+'</div>';
     } else {
@@ -3866,6 +3871,7 @@ window.__setBarraTema=function(cor){
     subjectsEl.style.display = isSubj?'':'none';
     panel.style.display      = isSubj?'':'none';
     tagbar.style.display     = isSubj?'':'none';
+    if(!isSubj)document.getElementById('reading-filter-summary').hidden=true;
     tw.style.display         = isSubj?'':'none';
     weekEl.style.display     = isWeek?'':'none';
     tccEl.style.display      = isTcc?'':'none';
@@ -5559,9 +5565,12 @@ window.__setBarraTema=function(cor){
 
   function clearSearch(){
     if(searchTimer){ clearTimeout(searchTimer); searchTimer=null; }
-    // o X limpa a BUSCA; o filtro "falta ler" tem botão próprio e fica onde está
-    query=''; fTag=''; searchInput.value=''; clearX.style.display='none';
-    renderTagbar(); renderTable();
+    // O X reverte exclusivamente a busca. Tags e pendências continuam selecionadas.
+    query=''; searchInput.value=''; clearX.style.display='none'; renderTable();
+  }
+  function clearReadingFilters(){
+    fTag=''; soPendentes=false; renderPendBtn(); renderTagbar(); clearSearch();
+    document.getElementById('pend').focus({preventScroll:true});
   }
 
   // ---- mount ----
@@ -5586,22 +5595,23 @@ window.__setBarraTema=function(cor){
       +'<div class="subjects" id="subjects"></div>'
       +'<section class="panel" id="panel"></section>'
       +'<div class="toolbar" id="toolbar">'
-        +'<div class="search" id="searchWrap"><span style="display:inline-flex;opacity:.5">'+svg(IC.search,15)+'</span>'
+        +'<div class="search suite-list-search" id="searchWrap" role="search"><span style="display:inline-flex;opacity:.5">'+svg(IC.search,15)+'</span>'
           +'<label for="q" class="sr-only">Buscar texto nesta matéria</label>'
-          +'<input id="q" placeholder="Buscar texto nesta matéria…">'
-          +'<button class="clear-x" id="clearx" aria-label="Limpar busca" style="display:none">'+svg(IC.x,13)+'</button></div>'
-        +'<div class="sort-mob" id="sortMob"><label for="sortSel">Ordenar:</label> <select class="tool-select" id="sortSel">'
+          +'<input id="q" type="search" autocomplete="off" placeholder="Buscar texto nesta matéria…">'
+          +'<button type="button" class="clear-x suite-list-clear-button" id="clearx" aria-label="Limpar busca" style="display:none">'+svg(IC.x,13)+'</button></div>'
+        +'<div class="sort-mob" id="sortMob"><label for="sortSel">Ordenar:</label> <select class="tool-select suite-list-control" id="sortSel">'
           +'<option value="number">Nº</option><option value="date">Data da aula</option>'
           +'<option value="author">Autor</option><option value="status">Status</option>'
           +'<option value="priority">Prioridade</option></select>'
           +'<button class="icon-toggle sortdir" id="sortDirBtn" type="button"></button></div>'
         +'<div class="tool-right">'
-          +'<button class="btn-ghost sm" id="pend" aria-pressed="false">'+svg(IC.check,14)+' Falta ler</button>'
+          +'<button class="btn-ghost sm suite-list-chip" id="pend" aria-pressed="false">'+svg(IC.check,14)+' Falta ler</button>'
           +'<button class="btn-wine" id="add">'+svg(IC.plus,15)+' Adicionar</button>'
         +'</div>'
         +'<input type="file" id="impfile" accept="application/json,.json" style="display:none">'
       +'</div>'
       +'<div class="tagbar" id="tagbar"></div>'
+      +'<div class="suite-list-summary" id="reading-filter-summary" hidden><span id="reading-filter-count" role="status" aria-live="polite"></span><button type="button" id="reading-clear-filters" class="btn-ghost sm suite-list-reset">Limpar filtros</button></div>'
       +'<div class="table-wrap" id="tw"></div>'
       +'<div class="week" id="week"></div>'
       +'<div class="tcc" id="tcc"></div>'
@@ -5661,7 +5671,8 @@ window.__setBarraTema=function(cor){
       if(searchTimer) clearTimeout(searchTimer);
       searchTimer=setTimeout(function(){ searchTimer=null; renderTable(); }, 120);
     });
-    clearX.addEventListener('click', clearSearch);
+    clearX.addEventListener('click',function(){clearSearch();searchInput.focus({preventScroll:true});});
+    document.getElementById('reading-clear-filters').addEventListener('click',clearReadingFilters);
     document.getElementById('sortSel').addEventListener('change', function(){
       sortKey=this.value; sortDir='asc'; saveUI(); renderSortDir(); renderTable();
     });
@@ -5721,7 +5732,7 @@ window.__setBarraTema=function(cor){
       var el=e.target.closest('[data-act]'); if(!el) return;
       var act=el.getAttribute('data-act');
       if(act==='tagf'){ var t=el.getAttribute('data-t'); fTag=(fTag===t?'':t); renderTagbar(); renderTable(); return; }
-      if(act==='tagclear'){ fTag=''; renderTagbar(); renderTable(); return; }
+      if(act==='tagclear'){ fTag=''; renderTagbar(); renderTable(); (tagbar.querySelector('[data-t]')||document.getElementById('pend')).focus({preventScroll:true}); return; }
     });
 
     /* Troca o número por um campo ali mesmo, sem re-renderizar a lista —
@@ -5738,8 +5749,8 @@ window.__setBarraTema=function(cor){
       if(act==='bv-materia'){ openSubjectModal(null); return; }
       if(act==='bv-importar'){ importFile.click(); return; }
       if(act==='bv-exemplo'){ carregarExemplo(); return; }
-      if(act==='clearsearch'){ soPendentes=false; saveUI(); renderPendBtn(); clearSearch(); return; }
-      if(act==='verpend'){ soPendentes=false; saveUI(); renderPendBtn(); renderTable(); return; }
+      if(act==='clearsearch'){ clearReadingFilters(); return; }
+      if(act==='verpend'){ soPendentes=false; saveUI(); renderPendBtn(); renderTable(); document.getElementById('pend').focus({preventScroll:true}); return; }
       if(act==='pedit'){ e.stopPropagation(); e.preventDefault(); abrirEdicaoPaginas(el); return; }
       if(act==='tagf'){ e.stopPropagation(); var g=el.getAttribute('data-t'); fTag=(fTag===g?'':g); renderTagbar(); renderTable(); return; }
       if(act==='edit'){ var t=findText(id); if(t) openTextModal(t); return; }
