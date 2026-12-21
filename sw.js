@@ -4,7 +4,7 @@
    ficaria preso numa versão velha até limpar o navegador. Assim a versão do
    servidor sempre vence, e o cache existe apenas para abrir sem internet.
    Os dados ficam no localStorage e não passam por aqui. */
-var CACHE = 'tracker-leituras-v3';
+var CACHE = 'tracker-leituras-v4';
 
 self.addEventListener('install', function(e){
   self.skipWaiting();

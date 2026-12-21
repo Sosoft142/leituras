@@ -1056,6 +1056,28 @@ body.com-teclado .app{padding-bottom:56vh;}
 .app-shortcuts a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 @media(hover:hover){.app-shortcuts a:hover{background:rgba(130,130,130,.12)}}
 @media(max-width:700px){.app-shortcuts{justify-content:center}}
+/* Cabeçalho de sincronização — padrão Retomar. */
+.retomar-header-tools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none}
+.retomar-header-tools>button{appearance:none;display:grid;place-items:center;box-sizing:border-box;position:relative;overflow:visible;width:44px;min-width:44px;height:44px;min-height:44px;padding:10px;border:0;border-radius:10px;background:transparent!important;box-shadow:none!important;cursor:pointer;flex:none;line-height:1}
+.retomar-header-tools>button>.ui-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
+.retomar-header-tools>button:focus-visible{outline:2px solid var(--primary,var(--accent,#067f79));outline-offset:2px}
+.retomar-header-tools>.retomar-settings-trigger{color:var(--ink-soft,var(--muted,#607381))}
+.retomar-header-tools>.retomar-settings-trigger:is(:hover,:focus-visible){color:var(--primary,var(--accent,#067f79))}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=local],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=pending]{color:#7a747d}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]{color:#009b59}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=error]{color:#b04852}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed]>.ui-icon,.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833);stroke-width:1.7}
+.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{animation:retomar-cloud-glow 1.4s ease-in-out infinite}
+@keyframes retomar-cloud-glow{0%,100%{opacity:1;filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833)}50%{opacity:.5;filter:drop-shadow(0 0 1px #00b96833) drop-shadow(0 0 2px #00b9681a)}}
+:root[data-motion=off] .retomar-sync-trigger>.ui-icon{animation:none!important}
+@media(prefers-reduced-motion:reduce){.retomar-sync-trigger>.ui-icon{animation:none!important}}
+@media(max-width:650px){.retomar-header-tools{gap:2px}.retomar-header-tools>button{padding:11px}.retomar-header-tools>button>.ui-icon{width:21px;height:21px}}
+@media(max-width:350px){.retomar-header-tools{gap:0}.retomar-header-tools>button{width:40px;min-width:40px;padding:10px}}
+.read-header{position:relative;max-width:1080px;margin:0 auto}
+.read-header .hero-line{padding-right:98px;min-height:44px}
+.read-header .hero-line>div{min-width:0;overflow-wrap:anywhere}
+.read-header-tools{position:absolute;top:0;right:0;z-index:1}
+@media(max-width:350px){.read-header .hero-line{padding-right:86px}}
 </style>
 </head>
 <body>
@@ -1307,7 +1329,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.30';
+  var APP_VERSAO = '0.31';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -2000,7 +2022,7 @@ window.__setBarraTema=function(cor){
   function gistDesc(){ return appCfg.titulo+' — progresso sincronizado'; }
   var syncToken='', gistId='', lastSyncedAt='', dataUpdatedAt='';
   var syncState='off';   // off | on | conflito | erro
-  var syncMsg='', syncBusy=false, syncTimer=null, syncAt='';
+  var syncMsg='', syncBusy=false, syncTimer=null, syncAt='', syncChecked=false, syncConnectError=false;
 
   function nowISO(){ return new Date().toISOString(); }
   function loadSync(){
@@ -2014,7 +2036,7 @@ window.__setBarraTema=function(cor){
   }
   /* O token fica só aqui, nunca entra no Exportar nem no arquivo local. */
   function esqueceSync(){
-    syncToken=''; gistId=''; lastSyncedAt=''; syncAt=''; syncState='off'; syncMsg='';
+    syncToken=''; gistId=''; lastSyncedAt=''; syncAt=''; syncState='off'; syncMsg=''; syncChecked=false; syncConnectError=false;
     try{ localStorage.removeItem(SYNC_KEY); }catch(e){}
   }
 
@@ -2065,13 +2087,13 @@ window.__setBarraTema=function(cor){
     return true;
   }
   function syncFalhou(e){
-    syncState='erro'; syncMsg=(e&&e.message)||'Falha ao sincronizar.'; syncBusy=false;
+    syncState='erro'; syncMsg=(e&&e.message)||'Falha ao sincronizar.'; syncBusy=false; syncChecked=false;
     renderFileBtn();
   }
 
   function syncEnviar(forcar){
     if(syncState==='off' || !syncToken || !gistId) return Promise.resolve();
-    syncBusy=true; renderFileBtn();
+    syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
       var remoto=conteudoDoGist(g);
       var remotoAt=(remoto&&remoto.updatedAt)||'';
@@ -2085,36 +2107,41 @@ window.__setBarraTema=function(cor){
         renderFileBtn();
         return;
       }
-      return gh('/gists/'+gistId, {method:'PATCH', body:corpoDoGist()}).then(function(){
-        lastSyncedAt=dataUpdatedAt; syncAt=nowISO(); saveSync();
-        syncState='on'; syncMsg=''; syncBusy=false; renderFileBtn();
+      var body=corpoDoGist(), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
+      return gh('/gists/'+gistId, {method:'PATCH', body:body}).then(function(){
+        lastSyncedAt=sentAt; syncAt=nowISO(); saveSync();
+        syncState='on'; syncMsg=''; syncBusy=false; syncChecked=true; renderFileBtn();
+        if(dataUpdatedAt!==sentAt) agendarSync();
       });
     }).catch(syncFalhou);
   }
   function syncBaixar(){
     if(!syncToken || !gistId) return Promise.resolve();
-    syncBusy=true; renderFileBtn();
+    syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
       var remoto=conteudoDoGist(g);
       if(!remoto) throw new Error('A cópia na nuvem está vazia ou ilegível.');
       if(!aplicarRemoto(remoto)) throw new Error('A cópia na nuvem está incompleta (faltam matérias ou textos) — nada foi baixado.');
       migrarTcc();
-      syncState='on'; syncMsg=''; syncBusy=false;
+      syncState='on'; syncMsg=''; syncBusy=false; syncChecked=!naoSalva;
       closeModal(); renderAll();
     }).catch(syncFalhou);
   }
   function agendarSync(){
     if(syncState!=='on') return;
     if(syncTimer) clearTimeout(syncTimer);
+    syncChecked=false;
     syncTimer=setTimeout(function(){ syncTimer=null; syncEnviar(false); }, 2500);
+    renderFileBtn();
   }
   /* Ao abrir: se só a nuvem mudou, baixa; se só este aparelho mudou, envia;
      se os dois mudaram, para e pergunta. */
   function syncAoAbrir(){
     if(syncState!=='on' || !syncToken || !gistId) return;
-    syncBusy=true; renderFileBtn();
+    syncBusy=true; syncChecked=false; renderFileBtn();
     gh('/gists/'+gistId).then(function(g){
       var remoto=conteudoDoGist(g);
+      if(!payloadCompleto(remoto)) throw new Error('A cópia na nuvem está incompleta — nada foi baixado.');
       var remotoAt=(remoto&&remoto.updatedAt)||'';
       var localMudou = dataUpdatedAt && lastSyncedAt && dataUpdatedAt!==lastSyncedAt;
       var remotoMudou = remotoAt && lastSyncedAt && remotoAt!==lastSyncedAt;
@@ -2124,14 +2151,14 @@ window.__setBarraTema=function(cor){
         renderFileBtn(); return;
       }
       if(remotoMudou || (!lastSyncedAt && remotoAt)){
-        if(aplicarRemoto(remoto)){ renderAll(); return; }
+        if(aplicarRemoto(remoto)){ syncChecked=!naoSalva; renderAll(); return; }
         /* Recusar a cópia da nuvem e ainda assim carimbar "Sincronizado" deixava
            o aparelho em conflito permanente jurando que estava em dia. */
         syncState='erro'; syncMsg='A cópia na nuvem está incompleta — nada foi baixado.';
         renderFileBtn(); return;
       }
       if(localMudou) return syncEnviar(false);
-      syncAt=nowISO(); saveSync(); renderFileBtn();
+      syncAt=nowISO(); syncChecked=true; saveSync(); renderFileBtn();
     }).catch(syncFalhou);
   }
   /* Conectar: acha um gist já existente desta conta (assim o 2º aparelho
@@ -2139,7 +2166,7 @@ window.__setBarraTema=function(cor){
   function syncConectar(token){
     token=(token||'').trim();
     if(!token){ alert('O token do GitHub é necessário para conectar.'); return; }
-    syncToken=token; syncBusy=true; syncMsg=''; renderFileBtn();
+    syncToken=token; syncBusy=true; syncMsg=''; syncChecked=false; syncConnectError=false; renderFileBtn();
     return gh('/gists?per_page=100').then(function(lista){
       var achado=null;
       (lista||[]).forEach(function(g){
@@ -2162,16 +2189,18 @@ window.__setBarraTema=function(cor){
           if(syncState==='on') toastSync('Conectado. Progresso baixado da nuvem.');
         });
       }
-      return gh('/gists', {method:'POST', body:Object.assign({public:false}, corpoDoGist())})
+      var body=Object.assign({public:false},corpoDoGist()), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
+      return gh('/gists', {method:'POST', body:body})
         .then(function(g){
-          gistId=g.id; lastSyncedAt=dataUpdatedAt; syncAt=nowISO();
-          syncState='on'; syncBusy=false; saveSync();
+          gistId=g.id; lastSyncedAt=sentAt; syncAt=nowISO();
+          syncState='on'; syncBusy=false; syncChecked=true; saveSync();
+          if(dataUpdatedAt!==sentAt) agendarSync();
           closeModal(); renderAll();
           toastSync('Conectado. Este aparelho virou a cópia principal.');
         });
     }).catch(function(e){
       syncToken=''; gistId=''; syncState='off';
-      syncBusy=false; syncMsg=(e&&e.message)||'Falha ao conectar.';
+      syncBusy=false; syncChecked=false; syncConnectError=true; syncMsg=(e&&e.message)||'Falha ao conectar.';
       renderFileBtn();
       alert('Não consegui conectar: '+syncMsg);
     });
@@ -2483,7 +2512,7 @@ window.__setBarraTema=function(cor){
       /* fileState só vira "precisa" ~400 ms depois, quando a escrita no arquivo
          falha — checar aqui dava um "está tudo bem" que não era verdade. */
       if(!storageWarned){ storageWarned=true;
-        alert('Não foi possível gravar neste navegador. O armazenamento pode estar cheio ou bloqueado (janela anônima).\n\nA partir de agora, nenhuma alteração sobrevive ao fechamento da aba. Em "Seus dados", no alto da tela, é possível baixar uma cópia de segurança.');
+        alert('Não foi possível gravar neste navegador. O armazenamento pode estar cheio ou bloqueado (janela anônima).\n\nA partir de agora, nenhuma alteração sobrevive ao fechamento da aba. Em "Sincronização", no alto da tela, é possível baixar uma cópia de segurança.');
       }
     }
   }
@@ -2854,7 +2883,7 @@ window.__setBarraTema=function(cor){
         +'<button class="btn-ghost" data-act="bv-importar">'+svg(IC.up,15)+' Restaurar de uma cópia</button>'
         +'<button class="btn-ghost" data-act="bv-exemplo">Ver um exemplo</button>'
       +'</div>'
-      +'<p class="hint" style="margin-top:16px">O exemplo é fictício e pode ser apagado depois, em "Seus dados", no alto da tela.</p>'
+      +'<p class="hint" style="margin-top:16px">O exemplo é fictício e pode ser apagado depois, em "Sincronização", no alto da tela.</p>'
     +'</div>';
   }
   function renderPanel(){
@@ -3935,12 +3964,14 @@ window.__setBarraTema=function(cor){
     else if(precisaLembrete())      t={txt:'Guardar uma cópia', ic:IC.alert, cls:'warn'};
     else                            t={txt:'Seus dados',        ic:IC.save,  cls:''};
     document.querySelectorAll('[data-salvamento]').forEach(function(el){el.textContent=resumoSalvamento();});
-    b.className='btn-ghost sm file-btn '+t.cls;
-    b.innerHTML=svg(t.ic,14)+' <span class="file-lbl">'+esc(t.txt)+'</span>';
-    anunciar(t.txt, true);
-    b.title = naoSalva ? 'O navegador está recusando gravar. Baixar uma cópia evita a perda do que foi registrado.'
-            : (syncState==='on' ? 'Sincronizando com o GitHub automaticamente'
-            : (fileState==='on' ? 'Gravando em '+fileName : 'Cópia de segurança, sincronização e apagar tudo'));
+    var connected=!!(syncToken&&gistId);
+    var kind=naoSalva||syncConnectError||syncState==='erro'||syncState==='conflito'?'error':syncBusy?'syncing':!connected?'local':syncTimer||!syncChecked||dataUpdatedAt!==lastSyncedAt?'pending':'confirmed';
+    var detail=naoSalva?'O navegador está recusando gravar. Exporte uma cópia.':kind==='error'?(syncMsg||'Confira a sincronização.'):kind==='local'?'Conecte para usar os mesmos dados nos seus aparelhos. '+t.txt+'.':kind==='pending'?'Alterações aguardam envio ou conferência.':kind==='syncing'?'Conferindo a nuvem.':'A cópia deste aparelho foi conferida.';
+    var label = ({local:'Não conectado',pending:'Envio pendente',syncing:'Sincronizando',confirmed:'Sincronizado',error:'Sincronização não confirmada'})[kind];
+    b.dataset.syncState=kind;
+    b.setAttribute('aria-busy',String(kind==='syncing'));
+    b.setAttribute('aria-label',label+'. '+detail+' Abrir sincronização.');
+    anunciar(label, true);
   }
   /* Muda de texto = leitor de tela fala. "sóSeMudou" evita repetir o mesmo
      aviso a cada re-render. */
@@ -3967,7 +3998,7 @@ window.__setBarraTema=function(cor){
     /* Antes isto era só texto mandando usar um botão chamado "Exportar" que
        não existia em tela nenhuma. Agora a própria frase é o botão. */
     /* "Baixar uma cópia" saiu do rodapé: era redundante com o botão em
-       destaque no painel "Seus dados" (ícone no alto) e com o lembrete que
+       destaque no painel "Sincronização" (ícone no alto) e com o lembrete que
        aparece quando a cópia está atrasada. O parâmetro comDica fica sem uso,
        mantido só para não mexer nas chamadas. */
     return ' · <span data-salvamento>'+esc(resumoSalvamento())+'</span>'
@@ -5229,10 +5260,10 @@ window.__setBarraTema=function(cor){
       +bloco('Onde ficam os dados?',
         '<p>No <b>navegador deste aparelho</b>. Se você ativar a sincronização, uma cópia também é enviada à sua conta do GitHub. Sem sincronização, o conteúdo permanece neste aparelho.</p>'
         +'<p>A contrapartida: <b>limpar os dados do navegador apaga tudo</b>, e a troca de aparelho não leva nada junto. Daí o lembrete periódico para <b>baixar uma cópia de segurança</b>, um arquivo capaz de restaurar todo o conteúdo depois.</p>'
-        +'<p>O painel <b>Seus dados</b> fica no alto da tela e reúne também a sincronização automática e a opção de apagar tudo.</p>')
+        +'<p>O painel <b>Sincronização</b> fica no alto da tela e reúne também a sincronização automática e a opção de apagar tudo.</p>')
 
       +bloco('Como transferir para outro aparelho?',
-        '<p><b>Pela cópia de segurança:</b> no aparelho antigo, <b>Seus dados</b> → <b>Baixar uma cópia</b>. O arquivo pode ser transferido por e-mail, mensagem ou nuvem. No aparelho novo, <b>Restaurar de uma cópia</b>.</p>'
+        '<p><b>Pela cópia de segurança:</b> no aparelho antigo, <b>Sincronização</b> → <b>Baixar uma cópia</b>. O arquivo pode ser transferido por e-mail, mensagem ou nuvem. No aparelho novo, <b>Restaurar de uma cópia</b>.</p>'
         +'<p><b>Pela sincronização:</b> em "Modos automáticos" há a sincronização por GitHub, que mantém os aparelhos idênticos sem intervenção. Exige conta e token, e só compensa com uso frequente dos dois aparelhos.</p>')
 
       +bloco('O que significa "em dia"?',
@@ -5407,13 +5438,13 @@ window.__setBarraTema=function(cor){
         : '<div class="fstat ok">'+svg(IC.check,14)+' <span>Última cópia: <b>'+(d===0?'hoje':(d===1?'ontem':'há '+d+' dias'))+'</b>.</span></div>');
 
     var html='<div class="modal" role="dialog" aria-modal="true">'
-      +'<div class="modal-head"><h2>Seus dados</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
+      +'<div class="modal-head"><h2>Sincronização</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +'<p>Todo o conteúdo registrado fica guardado <b>neste navegador</b>; com a sincronização ativada, há também uma cópia no GitHub: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
       +estadoBkp
       +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar uma cópia</button>'
       +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar de uma cópia</button></div>'
       +'<p class="hint2">A cópia é um arquivo único com matérias, leituras, faltas, progresso e trabalho final. Serve também para migrar de aparelho: basta baixá-la aqui, transferir o arquivo e usar <b>Restaurar</b> no outro aparelho.</p>'
-      +'<details class="fadv"><summary>Modos automáticos <span class="hint">(avançado)</span></summary>'
+      +'<details class="fadv" open><summary>Modos automáticos <span class="hint">(avançado)</span></summary>'
         +'<p class="hint2">Os dois modos abaixo mantêm a cópia sempre atualizada sem intervenção manual. Ambos exigem alguma configuração inicial; a cópia manual acima já garante a proteção dos dados.</p>'
         +'<h3 class="fsec">Sincronizar entre aparelhos <span class="hint">— precisa de conta no GitHub</span></h3>'+sync
         +(sup ? ('<h3 class="fsec">Gravar direto num arquivo <span class="hint">— só no computador</span></h3>'
@@ -5578,7 +5609,7 @@ window.__setBarraTema=function(cor){
   function mount(){
     app=document.getElementById('app');
     app.innerHTML=
-      '<header class="hero" id="hero"></header>'
+      '<div class="read-header"><header class="hero" id="hero"></header><div class="retomar-header-tools read-header-tools"><button type="button" class="retomar-sync-trigger" id="fileBtn"  data-sync-state="local" aria-label="Não conectado. Conecte para usar os mesmos dados nos seus aparelhos. Abrir sincronização." aria-busy="false" aria-haspopup="dialog" aria-controls="overlay"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .3-8A5.5 5.5 0 0 0 6.6 9a4.5 4.5 0 0 0 .4 9Z"/></svg></button><button type="button" class="retomar-settings-trigger" id="prefsBtn"  aria-label="Configurações" title="Configurações"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 2.5-1.4.8-2.4-.8-2.4 4.2 1.9 1.7v1.6l-1.9 1.7 2.4 4.2 2.4-.8 1.4.8L9 21h6l.5-2.5 1.4-.8 2.4.8 2.4-4.2-1.9-1.7v-1.6l1.9-1.7-2.4-4.2-2.4.8-1.4-.8L15 3Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>'
       +'<div class="lembrete" id="lembrete" style="display:none"></div>'
       +document.getElementById('app-shortcuts-template').innerHTML
       +'<div class="viewbar">'
@@ -5589,10 +5620,8 @@ window.__setBarraTema=function(cor){
           +'<button class="tcc-tab" id="tccTab" data-v="tcc" aria-pressed="false">'+svg(IC.book,15)+' '+esc(rotuloTcc())+'</button>'
         +'</div>'
         +'<div class="viewbar-right">'
-          +'<button class="btn-ghost sm" id="fileBtn"></button>'
           +'<span id="avisos" class="sr-only" role="status" aria-live="polite"></span>'
           +'<button class="icon-toggle" id="helpBtn" title="Ajuda" aria-label="Ajuda">?</button>'
-          +'<button class="icon-toggle" id="prefsBtn" title="Configurações" aria-label="Configurações">'+svg(IC.settings,18)+'</button>'
           +'<button class="icon-toggle" id="theme" title="Modo escuro" aria-label="Modo escuro"></button></div>'
       +'</div>'
       +'<div class="subjects" id="subjects"></div>'
