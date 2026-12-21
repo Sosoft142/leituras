@@ -1047,32 +1047,7 @@ body.com-teclado .app{padding-bottom:56vh;}
 
 </style>
 <style>
-.app-shortcuts{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin:4px 0 8px;padding:0}
-.app-shortcuts a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.app-shortcuts a:active{background:rgba(125,135,145,.22)}
-.app-shortcuts a[href$="/Retomar/"] img{background:#fff}
-.app-shortcuts{margin-inline:auto;width:min(100%,1080px)}
-.app-shortcuts img{display:block;-webkit-user-drag:none;width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #20314026}
-.app-shortcuts a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
-@media(hover:hover){.app-shortcuts a:hover{background:rgba(130,130,130,.12)}}
 @media(max-width:700px){.app-shortcuts{justify-content:center}}
-/* Cabeçalho de sincronização — padrão Retomar. */
-.retomar-header-tools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none}
-.retomar-header-tools>button{appearance:none;display:grid;place-items:center;box-sizing:border-box;position:relative;overflow:visible;width:44px;min-width:44px;height:44px;min-height:44px;padding:10px;border:0;border-radius:10px;background:transparent!important;box-shadow:none!important;cursor:pointer;flex:none;line-height:1}
-.retomar-header-tools>button>.ui-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible;flex:none}
-.retomar-header-tools>button:focus-visible{outline:2px solid var(--primary,var(--accent,#067f79));outline-offset:2px}
-.retomar-header-tools>.retomar-settings-trigger{color:var(--ink-soft,var(--muted,#607381))}
-.retomar-header-tools>.retomar-settings-trigger:is(:hover,:focus-visible){color:var(--primary,var(--accent,#067f79))}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=local],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=pending]{color:#7a747d}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed],.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]{color:#009b59}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=error]{color:#b04852}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=confirmed]>.ui-icon,.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833);stroke-width:1.7}
-.retomar-header-tools>.retomar-sync-trigger[data-sync-state=syncing]>.ui-icon{animation:retomar-cloud-glow 1.4s ease-in-out infinite}
-@keyframes retomar-cloud-glow{0%,100%{opacity:1;filter:drop-shadow(0 0 2px #00b96866) drop-shadow(0 0 4px #00b96833)}50%{opacity:.5;filter:drop-shadow(0 0 1px #00b96833) drop-shadow(0 0 2px #00b9681a)}}
-:root[data-motion=off] .retomar-sync-trigger>.ui-icon{animation:none!important}
-@media(prefers-reduced-motion:reduce){.retomar-sync-trigger>.ui-icon{animation:none!important}}
-@media(max-width:650px){.retomar-header-tools{gap:2px}.retomar-header-tools>button{padding:11px}.retomar-header-tools>button>.ui-icon{width:21px;height:21px}}
-@media(max-width:350px){.retomar-header-tools{gap:0}.retomar-header-tools>button{width:40px;min-width:40px;padding:10px}}
 .read-header{position:relative;max-width:1080px;margin:0 auto}
 .read-header .hero-line{padding-right:98px;min-height:44px}
 .read-header .hero-line>div{min-width:0;overflow-wrap:anywhere}
@@ -1287,7 +1262,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.34';
+  var APP_VERSAO = '0.35';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -1976,6 +1951,7 @@ window.__setBarraTema=function(cor){
 
   // ---- sincronização entre aparelhos (GitHub Gist) ----
   var SYNC_KEY='tracker-leituras:sync';
+  var cloudKey=RetomarSuite.createRecoveryKey('tracker-leituras');
   var GIST_FILE='tracker-leituras.json';
   function gistDesc(){ return appCfg.titulo+' — progresso sincronizado'; }
   var syncToken='', gistId='', lastSyncedAt='', dataUpdatedAt='';
@@ -1994,6 +1970,7 @@ window.__setBarraTema=function(cor){
   }
   /* O token fica só aqui, nunca entra no Exportar nem no arquivo local. */
   function esqueceSync(){
+    cloudKey.clear();
     syncToken=''; gistId=''; lastSyncedAt=''; syncAt=''; syncState='off'; syncMsg=''; syncChecked=false; syncConnectError=false;
     try{ localStorage.removeItem(SYNC_KEY); }catch(e){}
   }
@@ -2014,7 +1991,7 @@ window.__setBarraTema=function(cor){
     });
   }
   var transporteProtegido;
-  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:GIST_FILE,raw:ghRaw,getToken:function(){return syncToken},validate:payloadCompleto}));}
+  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:GIST_FILE,raw:ghRaw,getToken:function(){return syncToken},getSecret:function(){return cloudKey.get()||syncToken},validate:payloadCompleto}));}
   function gh(caminho,opts){return transporte().request(caminho,opts||{});}
   function protegerSincronizacao(){
     if(syncBusy||!syncChecked||!gistId||dataUpdatedAt!==lastSyncedAt||naoSalva)return;
@@ -2142,17 +2119,14 @@ window.__setBarraTema=function(cor){
   }
   /* Conectar: acha um gist já existente desta conta (assim o 2º aparelho
      entra sozinho) ou cria um novo com o que há neste aparelho. */
-  function syncConectar(token){
+  function syncConectar(token,original){
     if(syncBusy)return;
     token=(token||'').trim();
     if(!token){ alert('O token do GitHub é necessário para conectar.'); return; }
+    cloudKey.set(original||'');
     syncToken=token; syncBusy=true; syncMsg=''; syncChecked=false; syncConnectError=false; renderFileBtn();
-    return gh('/gists?per_page=100').then(function(lista){
-      var achado=null;
-      (lista||[]).forEach(function(g){
-        if(!achado && g.files && g.files[GIST_FILE]) achado=g;
-      });
-      if(achado){return gh('/gists/'+achado.id).then(function(achado){
+    return transporte().findExisting().then(function(id){
+      if(id){return gh('/gists/'+encodeURIComponent(id)).then(function(achado){
         /* Conectar o segundo aparelho baixa a nuvem por cima do que está aqui.
            Quando há conteúdo local diferente, isso é uma troca destrutiva como
            qualquer outra: pergunta, e guarda um backup antes. */
@@ -2160,7 +2134,7 @@ window.__setBarraTema=function(cor){
         if(!payloadCompleto(remoto))throw Error('A cópia encontrada está incompleta. Nenhum dado foi substituído.');
         if(payloadCompleto(remoto) && temConteudoVivo() && conteudoDiferente(remoto)){
           if(!confirmarTroca(remoto)){
-            syncToken=''; syncBusy=false; syncState='off'; renderFileBtn();
+            cloudKey.clear(); syncToken=''; syncBusy=false; syncState='off'; renderFileBtn();
             return;
           }
           downloadJson(payload(), 'backup-antes-de-conectar-'+stamp()+'.json');
@@ -2180,7 +2154,7 @@ window.__setBarraTema=function(cor){
           toastSync('Conectado. Este aparelho virou a cópia principal.');
         });
     }).catch(function(e){
-      syncToken=''; gistId=''; syncState='off';
+      cloudKey.clear(); syncToken=''; gistId=''; syncState='off';
       syncBusy=false; syncChecked=false; syncConnectError=true; syncMsg=(e&&e.message)||'Falha ao conectar.';
       renderFileBtn();
       alert('Não consegui conectar: '+syncMsg);
@@ -5379,9 +5353,9 @@ window.__setBarraTema=function(cor){
         +'<p class="hint2">As alterações seguem salvas neste aparelho. Com a conexão restabelecida, <b>Tentar de novo</b> retoma o envio — nada se perde no intervalo.</p>'
         +'<div class="fileacts"><button class="btn-wine" data-syncpush>'+svg(IC.sync,15)+' Tentar de novo</button>'
         +'<button class="btn-ghost" data-syncpull>'+svg(IC.down,15)+' Baixar da nuvem</button>'
-        +'<button class="btn-ghost" data-syncoff>Desconectar</button></div>';
+        +'<button class="btn-ghost" data-syncoff>Desconectar / trocar token</button></div>';
     } else if(conectado && syncState==='on'){
-      sync='<div class="fstat ok">'+svg(IC.check,14)+' Sincronizando com o GitHub'
+      sync='<div class="fstat ok">'+svg(IC.check,14)+' Conexão com o GitHub'
         +(syncAt?'. Última vez: <b>'+esc(quandoTxt(syncAt))+'</b>':'')+'.</div>'
         +'<p class="hint2">Cada alteração feita aqui aparece nos demais aparelhos. Para ativar em outro, basta informar o mesmo token: a cópia existente é localizada automaticamente.</p>'
         +'<div class="fileacts"><button class="btn-ghost" data-syncpush>'+svg(IC.up,15)+' Sincronizar agora</button>'
@@ -5392,12 +5366,13 @@ window.__setBarraTema=function(cor){
         +'<div class="fileacts"><button class="btn-wine" data-syncpull>'+svg(IC.down,15)+' Usar a da nuvem</button>'
         +'<button class="btn-ghost" data-syncforce>'+svg(IC.up,15)+' Usar a deste aparelho</button></div>';
     } else {
-      sync='<p>Um token do GitHub faz o progresso circular entre computador e celular automaticamente. Sem ele, a transferência continua possível pela cópia de segurança.</p>'
+      sync='<p>Conecte a conta do GitHub para sincronizar automaticamente.</p>'
         +(syncState==='erro'?'<div class="fstat warn">'+svg(IC.alert,14)+' '+esc(syncMsg)+'</div>':'')
         +'<div class="field"><label for="sync_tok">Token do GitHub</label>'
         +'<input id="sync_tok" type="password" placeholder="ghp_…" autocomplete="off"></div>'
+         +RetomarSuite.recoveryField('sync_original')
         +'<div class="fileacts"><button class="btn-wine" data-syncon>'+svg(IC.sync,15)+' Conectar e sincronizar</button></div>'
-        +'<details class="abnt" open><summary>Como criar o token (uma única vez)</summary>'
+        +'<details class="abnt"><summary>Como criar o token (uma única vez)</summary>'
         +'<ol class="hint2" style="margin:0 0 10px;padding-left:20px">'
         +'<li>No GitHub: foto do perfil → <b>Settings</b>.</li>'
         +'<li>No fim do menu da esquerda: <b>Developer settings</b>.</li>'
@@ -5453,7 +5428,7 @@ window.__setBarraTema=function(cor){
     if((b=ov.querySelector('[data-desconectar]'))) b.addEventListener('click', desconectarArquivo);
     if((b=ov.querySelector('[data-proteger]')))b.addEventListener('click',protegerSincronizacao);
     if((b=ov.querySelector('[data-syncon]')))   b.addEventListener('click', function(){
-      syncConectar(document.getElementById('sync_tok').value); });
+      syncConectar(document.getElementById('sync_tok').value,document.getElementById('sync_original').value); });
     if((b=ov.querySelector('[data-syncpush]'))) b.addEventListener('click', function(){
       syncEnviar(false).then(function(){ if(syncState==='on'){ closeModal(); renderAll(); } else abrirModalArquivo(); }); });
     if((b=ov.querySelector('[data-syncforce]')))b.addEventListener('click', function(){
