@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html data-suite-back="leituras" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1079,6 +1079,9 @@ body.com-teclado .app{padding-bottom:56vh;}
 .read-header-tools{position:absolute;top:0;right:0;z-index:1}
 @media(max-width:350px){.read-header .hero-line{padding-right:86px}}
 </style>
+<link rel="stylesheet" href="./suite-ui.css">
+<script src="./suite-sync.js"></script>
+<script src="./suite-ui.js"></script>
 </head>
 <body>
 <template id="app-shortcuts-template">
@@ -1092,52 +1095,7 @@ body.com-teclado .app{padding-bottom:56vh;}
 <div class="app" id="app"></div>
 <script>
 /* Instalação PWA — ação única em Configurações; sem alterar dados ou preferências. */
-function createInstallPanel(headingTag){
-  var pending=null, phase='waiting', epoch=0;
-  var display=window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
-  var installed=function(){return !!((display&&display.matches)||navigator.standalone===true);};
-  var download='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 7v7m-3-3 3 3 3-3m-4 6h2"/></svg>';
-  function state(){
-    if(installed())return {label:'Aplicativo instalado',status:'Você está usando o aplicativo instalado.',disabled:true};
-    if(phase==='prompting')return {label:'Aguardando confirmação…',status:'Confirme ou cancele a instalação na janela do navegador.',disabled:true};
-    if(pending)return {label:'Instalar aplicativo',status:'Instale para acessar diretamente pelo seu dispositivo.'};
-    if(phase==='requested')return {label:'Como instalar',status:'Instalação solicitada. Aguarde o ícone aparecer na lista de aplicativos.'};
-    if(phase==='dismissed')return {label:'Como instalar',status:'Instalação cancelada. Você pode consultar as instruções ou tentar novamente quando o navegador permitir.'};
-    if(phase==='error')return {label:'Como instalar',status:'Não foi possível iniciar a instalação. Consulte as instruções ou tente novamente.'};
-    return {label:'Como instalar',status:'Instale pelo menu do navegador. Consulte as instruções abaixo.'};
-  }
-  function guide(){
-    var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    if(ios)return '<strong>iPhone ou iPad</strong><ol><li>Abra esta página no Safari.</li><li>Toque em Compartilhar.</li><li>Escolha Adicionar à Tela de Início e confirme.</li></ol>';
-    if(/Android/i.test(ua))return '<strong>Android</strong><ol><li>Abra esta página no navegador do aparelho, como o Chrome.</li><li>No menu de três pontos, escolha Instalar app ou Adicionar à tela inicial.</li><li>Confirme a instalação.</li></ol>';
-    return '<strong>Computador</strong><ol><li>Abra a página em um navegador compatível, como Chrome ou Edge.</li><li>Procure o ícone de instalação na barra de endereço ou a opção de instalar no menu do navegador.</li><li>Confirme a instalação.</li></ol>';
-  }
-  function html(){
-    var s=state(), tag=headingTag==='h2'?'h2':'h3';
-    return '<section id="pwa-install-panel" class="pwa-install" aria-labelledby="pwa-install-title"'+(installed()?' hidden':'')+'><'+tag+' id="pwa-install-title">Aplicativo</'+tag+'><p class="pwa-install-status" id="pwa-install-status" role="status" aria-live="polite">'+s.status+'</p><button type="button" class="pwa-install-action" data-pwa-install aria-describedby="pwa-install-status"'+(s.disabled?' disabled':'')+(!pending&&phase!=='prompting'?' aria-controls="pwa-install-guide" aria-expanded="false"':'')+'>'+download+'<span>'+s.label+'</span></button><div class="pwa-install-guide" id="pwa-install-guide" hidden>'+guide()+'<p>Se a opção não aparecer, abra o endereço fora do navegador interno de outro aplicativo. Os dados locais não são alterados por este botão.</p></div></section>';
-  }
-  function refresh(){
-    var panel=document.getElementById('pwa-install-panel');if(!panel)return;
-    var s=state(),b=panel.querySelector('[data-pwa-install]'),g=panel.querySelector('.pwa-install-guide');
-    panel.hidden=installed();panel.querySelector('.pwa-install-status').textContent=s.status;
-    b.disabled=!!s.disabled;b.querySelector('span').textContent=s.label;
-    if(pending||phase==='prompting'){g.hidden=true;b.removeAttribute('aria-expanded');b.removeAttribute('aria-controls');}
-    else{b.setAttribute('aria-controls','pwa-install-guide');b.setAttribute('aria-expanded',String(!g.hidden));}
-  }
-  async function activate(button){
-    if(installed()||phase==='prompting')return;
-    if(!pending){var g=button.closest('.pwa-install').querySelector('.pwa-install-guide');g.hidden=!g.hidden;button.setAttribute('aria-expanded',String(!g.hidden));return;}
-    var request=pending, mark=epoch;pending=null;phase='prompting';refresh();
-    try{await request.prompt();var choice=await request.userChoice;if(mark===epoch&&phase==='prompting')phase=choice&&choice.outcome==='accepted'?'requested':'dismissed';}
-    catch(error){if(mark===epoch&&phase==='prompting')phase='error';}
-    refresh();
-  }
-  window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();if(installed())return;epoch++;pending=event;phase='ready';refresh();});
-  window.addEventListener('appinstalled',function(){epoch++;pending=null;phase='requested';refresh();});
-  if(display){if(display.addEventListener)display.addEventListener('change',refresh);else if(display.addListener)display.addListener(refresh);}
-  document.addEventListener('click',function(event){var b=event.target.closest&&event.target.closest('[data-pwa-install]');if(b){event.preventDefault();activate(b);}},true);
-  return {html:html,refresh:refresh};
-}
+const createInstallPanel=globalThis.RetomarSuite.createInstallPanel;
 var installPanel=createInstallPanel('h3');
 /* No NAVEGADOR comum, a barra segue o botão de tema do app: esta meta, sem
    media-query, é a última da lista e por isso vence as duas por esquema. É
@@ -1329,7 +1287,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.31';
+  var APP_VERSAO = '0.32';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -2040,10 +1998,10 @@ window.__setBarraTema=function(cor){
     try{ localStorage.removeItem(SYNC_KEY); }catch(e){}
   }
 
-  function gh(caminho, opts){
+  function ghRaw(caminho, opts, token){
     opts=opts||{};
     var req={ method:opts.method||'GET',
-      headers:{ 'Authorization':'Bearer '+syncToken,
+      headers:{ 'Authorization':'Bearer '+token,
                 'Accept':'application/vnd.github+json',
                 'X-GitHub-Api-Version':'2022-11-28' } };
     if(opts.body){ req.body=JSON.stringify(opts.body); req.headers['Content-Type']='application/json'; }
@@ -2054,6 +2012,17 @@ window.__setBarraTema=function(cor){
       if(!r.ok) throw new Error('O GitHub respondeu com erro '+r.status+'.');
       return r.json();
     });
+  }
+  var transporteProtegido;
+  function transporte(){return transporteProtegido||(transporteProtegido=globalThis.RetomarSuite.createProtectedTransport({legacyFile:GIST_FILE,raw:ghRaw,getToken:function(){return syncToken},validate:payloadCompleto}));}
+  function gh(caminho,opts){return transporte().request(caminho,opts||{});}
+  function protegerSincronizacao(){
+    if(syncBusy||!syncChecked||!gistId||dataUpdatedAt!==lastSyncedAt||naoSalva)return;
+    if(!confirm('Criar uma cópia criptografada separada? Atualize todos os aparelhos e reconecte os que continuam na cópia antiga. O Gist antigo será preservado; use o mesmo token para abrir a cópia protegida.'))return;
+    var id=gistId,token=syncToken,marca=dataUpdatedAt;syncBusy=true;syncChecked=false;renderFileBtn();
+    return transporte().migrate(id,marca,function(){return gistId===id&&syncToken===token&&dataUpdatedAt===marca&&!naoSalva;}).then(function(result){
+      gistId=result.id;syncAt=nowISO();saveSync();syncState='on';syncBusy=false;syncChecked=true;toastSync('Cópia protegida conferida. A versão antiga permanece guardada.');abrirModalArquivo();
+    }).catch(syncFalhou);
   }
   function conteudoDoGist(g){
     var f=g && g.files && g.files[GIST_FILE];
@@ -2068,7 +2037,7 @@ window.__setBarraTema=function(cor){
      exatamente como fica o aparelho que acabou de fechar o semestre. Exigir
      matérias fazia o outro aparelho recusar essa atualização para sempre. */
   function payloadCompleto(obj){
-    return !!obj && typeof obj==='object' && temChave(obj,'subjects') && temChave(obj,'texts');
+    return !!obj && typeof obj==='object' && Array.isArray(obj.subjects) && Array.isArray(obj.texts);
   }
   function aplicarRemoto(obj){
     if(!payloadCompleto(obj)) return false;
@@ -2092,16 +2061,19 @@ window.__setBarraTema=function(cor){
   }
 
   function syncEnviar(forcar){
-    if(syncState==='off' || !syncToken || !gistId) return Promise.resolve();
-    syncBusy=true; syncChecked=false; renderFileBtn();
+    if(syncBusy||syncState==='off' || !syncToken || !gistId || naoSalva) return Promise.resolve();
+    var tokenInicial=syncToken,gistInicial=gistId;syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
+      if(tokenInicial!==syncToken||gistInicial!==gistId)throw Error('A conexão mudou. Nenhum dado foi enviado.');
       var remoto=conteudoDoGist(g);
+      if(!payloadCompleto(remoto))throw Error('A cópia na nuvem está incompleta. Nenhum dado foi enviado.');
+      if(forcar){if(!confirm('Substituir a versão da nuvem pela versão local? Uma cópia da nuvem será baixada antes.')){syncBusy=false;renderFileBtn();return;}downloadJson(remoto,'backup-remoto-'+stamp()+'.json');}
       var remotoAt=(remoto&&remoto.updatedAt)||'';
       /* Sem lastSyncedAt não dá para saber se a nuvem mudou — antes isso
          DESLIGAVA a checagem e o envio sobrescrevia tudo em silêncio. Agora o
          desconhecido também vira conflito. */
       var desconhecido = !lastSyncedAt && remotoAt && remotoAt!==dataUpdatedAt;
-      if(!forcar && remotoAt && (desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt))){
+      if(!forcar && (!remotoAt || desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt))){
         syncState='conflito'; syncBusy=false;
         syncMsg='Este aparelho e a nuvem têm versões diferentes.';
         renderFileBtn();
@@ -2109,18 +2081,24 @@ window.__setBarraTema=function(cor){
       }
       var body=corpoDoGist(), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
       return gh('/gists/'+gistId, {method:'PATCH', body:body}).then(function(){
+        if(tokenInicial!==syncToken||gistInicial!==gistId)return;
         lastSyncedAt=sentAt; syncAt=nowISO(); saveSync();
         syncState='on'; syncMsg=''; syncBusy=false; syncChecked=true; renderFileBtn();
         if(dataUpdatedAt!==sentAt) agendarSync();
       });
     }).catch(syncFalhou);
   }
-  function syncBaixar(){
-    if(!syncToken || !gistId) return Promise.resolve();
+  function syncBaixar(jaConfirmado){
+    if(syncBusy||!syncToken || !gistId) return Promise.resolve();
+    var marcaInicial=dataUpdatedAt,tokenInicial=syncToken,gistInicial=gistId;
     syncBusy=true; syncChecked=false; renderFileBtn();
     return gh('/gists/'+gistId).then(function(g){
       var remoto=conteudoDoGist(g);
+      if(marcaInicial!==dataUpdatedAt||tokenInicial!==syncToken||gistInicial!==gistId)throw Error('O aparelho mudou durante a leitura. Nenhum dado foi substituído.');
       if(!remoto) throw new Error('A cópia na nuvem está vazia ou ilegível.');
+      if(!payloadCompleto(remoto))throw Error('A cópia na nuvem está incompleta. Nenhum dado foi substituído.');
+      if(jaConfirmado&&JSON.stringify(jaConfirmado)!==JSON.stringify(remoto))throw Error('A cópia mudou desde a confirmação. Confira novamente.');
+      if(!jaConfirmado&&temConteudoVivo()&&conteudoDiferente(remoto)){if(!confirmarTroca(remoto)){syncBusy=false;renderFileBtn();return;}downloadJson(payload(),'backup-antes-de-receber-'+stamp()+'.json');}
       if(!aplicarRemoto(remoto)) throw new Error('A cópia na nuvem está incompleta (faltam matérias ou textos) — nada foi baixado.');
       migrarTcc();
       syncState='on'; syncMsg=''; syncBusy=false; syncChecked=!naoSalva;
@@ -2137,16 +2115,17 @@ window.__setBarraTema=function(cor){
   /* Ao abrir: se só a nuvem mudou, baixa; se só este aparelho mudou, envia;
      se os dois mudaram, para e pergunta. */
   function syncAoAbrir(){
-    if(syncState!=='on' || !syncToken || !gistId) return;
-    syncBusy=true; syncChecked=false; renderFileBtn();
+    if(syncBusy||syncState!=='on' || !syncToken || !gistId || naoSalva) return;
+    var tokenInicial=syncToken,gistInicial=gistId,marcaInicial=dataUpdatedAt;syncBusy=true; syncChecked=false; renderFileBtn();
     gh('/gists/'+gistId).then(function(g){
+      if(tokenInicial!==syncToken||gistInicial!==gistId)return;
       var remoto=conteudoDoGist(g);
       if(!payloadCompleto(remoto)) throw new Error('A cópia na nuvem está incompleta — nada foi baixado.');
       var remotoAt=(remoto&&remoto.updatedAt)||'';
-      var localMudou = dataUpdatedAt && lastSyncedAt && dataUpdatedAt!==lastSyncedAt;
-      var remotoMudou = remotoAt && lastSyncedAt && remotoAt!==lastSyncedAt;
+      var localMudou = (!lastSyncedAt&&temConteudoVivo()) || !!(dataUpdatedAt&&lastSyncedAt&&dataUpdatedAt!==lastSyncedAt);
+      var remotoMudou = !lastSyncedAt || remotoAt!==lastSyncedAt;
       syncBusy=false;
-      if(remotoMudou && localMudou){
+      if(remotoMudou && (localMudou||dataUpdatedAt!==marcaInicial||modalOpen())){
         syncState='conflito'; syncMsg='Este aparelho e a nuvem têm versões diferentes.';
         renderFileBtn(); return;
       }
@@ -2164,6 +2143,7 @@ window.__setBarraTema=function(cor){
   /* Conectar: acha um gist já existente desta conta (assim o 2º aparelho
      entra sozinho) ou cria um novo com o que há neste aparelho. */
   function syncConectar(token){
+    if(syncBusy)return;
     token=(token||'').trim();
     if(!token){ alert('O token do GitHub é necessário para conectar.'); return; }
     syncToken=token; syncBusy=true; syncMsg=''; syncChecked=false; syncConnectError=false; renderFileBtn();
@@ -2172,11 +2152,12 @@ window.__setBarraTema=function(cor){
       (lista||[]).forEach(function(g){
         if(!achado && g.files && g.files[GIST_FILE]) achado=g;
       });
-      if(achado){
+      if(achado){return gh('/gists/'+achado.id).then(function(achado){
         /* Conectar o segundo aparelho baixa a nuvem por cima do que está aqui.
            Quando há conteúdo local diferente, isso é uma troca destrutiva como
            qualquer outra: pergunta, e guarda um backup antes. */
         var remoto=conteudoDoGist(achado);
+        if(!payloadCompleto(remoto))throw Error('A cópia encontrada está incompleta. Nenhum dado foi substituído.');
         if(payloadCompleto(remoto) && temConteudoVivo() && conteudoDiferente(remoto)){
           if(!confirmarTroca(remoto)){
             syncToken=''; syncBusy=false; syncState='off'; renderFileBtn();
@@ -2185,10 +2166,10 @@ window.__setBarraTema=function(cor){
           downloadJson(payload(), 'backup-antes-de-conectar-'+stamp()+'.json');
         }
         gistId=achado.id; lastSyncedAt=''; syncState='on'; saveSync();
-        return syncBaixar().then(function(){
+        syncBusy=false;return syncBaixar(remoto).then(function(){
           if(syncState==='on') toastSync('Conectado. Progresso baixado da nuvem.');
         });
-      }
+      });}
       var body=Object.assign({public:false},corpoDoGist()), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
       return gh('/gists', {method:'POST', body:body})
         .then(function(g){
@@ -5157,10 +5138,12 @@ window.__setBarraTema=function(cor){
         +'<span class="hint">Guarda tudo o que está aqui e deixa a mesa limpa para o próximo. Nada é apagado.</span></div>'
         +'<button class="btn-ghost" id="p_arquivos">'+svg(IC.pasta,15)+' Semestres'
         +(arquivos.length?' <b>('+arquivos.length+')</b>':'')+'</button></div>'
+      +'<h3 class="settings-group-title">Dados e sincronização</h3><button type="button" class="btn-ghost" id="p_sync">Gerenciar conexão</button>'
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
     ov.querySelector('[data-x]').addEventListener('click', closeModal);
     ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    document.getElementById('p_sync').addEventListener('click',abrirModalArquivo);
     document.getElementById('p_arquivos').addEventListener('click', abrirArquivos);
     var g=document.getElementById('p_grad');
     g.addEventListener('change', function(){
@@ -5400,7 +5383,7 @@ window.__setBarraTema=function(cor){
       sync='<div class="fstat ok">'+svg(IC.check,14)+' Sincronizando com o GitHub'
         +(syncAt?'. Última vez: <b>'+esc(quandoTxt(syncAt))+'</b>':'')+'.</div>'
         +'<p class="hint2">Cada alteração feita aqui aparece nos demais aparelhos. Para ativar em outro, basta informar o mesmo token: a cópia existente é localizada automaticamente.</p>'
-        +'<div class="fileacts"><button class="btn-ghost" data-syncpush>'+svg(IC.up,15)+' Enviar agora</button>'
+        +'<div class="fileacts"><button class="btn-ghost" data-syncpush>'+svg(IC.up,15)+' Sincronizar agora</button>'
         +'<button class="btn-ghost" data-syncpull>'+svg(IC.down,15)+' Baixar da nuvem</button>'
         +'<button class="btn-ghost" data-syncoff>Desconectar</button></div>';
     } else if(conectado && syncState==='conflito'){
@@ -5412,7 +5395,7 @@ window.__setBarraTema=function(cor){
         +(syncState==='erro'?'<div class="fstat warn">'+svg(IC.alert,14)+' '+esc(syncMsg)+'</div>':'')
         +'<div class="field"><label for="sync_tok">Token do GitHub</label>'
         +'<input id="sync_tok" type="password" placeholder="ghp_…" autocomplete="off"></div>'
-        +'<div class="fileacts"><button class="btn-wine" data-syncon>'+svg(IC.sync,15)+' Conectar</button></div>'
+        +'<div class="fileacts"><button class="btn-wine" data-syncon>'+svg(IC.sync,15)+' Conectar e sincronizar</button></div>'
         +'<details class="abnt" open><summary>Como criar o token (uma única vez)</summary>'
         +'<ol class="hint2" style="margin:0 0 10px;padding-left:20px">'
         +'<li>No GitHub: foto do perfil → <b>Settings</b>.</li>'
@@ -5439,14 +5422,15 @@ window.__setBarraTema=function(cor){
 
     var html='<div class="modal" role="dialog" aria-modal="true">'
       +'<div class="modal-head"><h2>Sincronização</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      +'<p>Todo o conteúdo registrado fica guardado <b>neste navegador</b>; com a sincronização ativada, há também uma cópia no GitHub: é rápido e privado, mas limpar o navegador, trocar de aparelho ou perdê-lo <b>apaga tudo</b>. Uma cópia de segurança periódica resolve o problema.</p>'
+      +'<p>Use o mesmo token do GitHub no celular e no computador para conferir seus dados. As alterações também permanecem armazenadas neste aparelho.</p>'
+      +sync
+      +(syncToken&&gistId?'<p class="hint2">Novas conexões usam AES-GCM. Preserve o token original. A migração da cópia antiga cria outro Gist e não exclui o anterior.</p><button class="btn-ghost" type="button" data-proteger '+((syncBusy||!syncChecked||dataUpdatedAt!==lastSyncedAt||(transporteProtegido&&transporteProtegido.isProtectedId(gistId)))?'disabled':'')+'>'+((transporteProtegido&&transporteProtegido.isProtectedId(gistId))?'Cópia protegida':'Proteger cópia antiga')+'</button>':'')
+      +'<h3 class="fsec">Cópia de segurança neste aparelho</h3>'
       +estadoBkp
-      +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar uma cópia</button>'
-      +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar de uma cópia</button></div>'
-      +'<p class="hint2">A cópia é um arquivo único com matérias, leituras, faltas, progresso e trabalho final. Serve também para migrar de aparelho: basta baixá-la aqui, transferir o arquivo e usar <b>Restaurar</b> no outro aparelho.</p>'
-      +'<details class="fadv" open><summary>Modos automáticos <span class="hint">(avançado)</span></summary>'
-        +'<p class="hint2">Os dois modos abaixo mantêm a cópia sempre atualizada sem intervenção manual. Ambos exigem alguma configuração inicial; a cópia manual acima já garante a proteção dos dados.</p>'
-        +'<h3 class="fsec">Sincronizar entre aparelhos <span class="hint">— precisa de conta no GitHub</span></h3>'+sync
+      +'<div class="fileacts"><button class="btn-wine" data-exportar>'+svg(IC.down,15)+' Baixar cópia dos dados</button>'
+      +'<button class="btn-ghost" data-importar>'+svg(IC.up,15)+' Restaurar</button></div>'
+      +'<p class="hint2">O arquivo de backup inclui matérias, leituras, faltas, progresso e trabalho final.</p>'
+      +'<details class="fadv"><summary>Outras formas de backup (avançado)</summary>'
         +(sup ? ('<h3 class="fsec">Gravar direto num arquivo <span class="hint">— só no computador</span></h3>'
                 +estado+corpo+(acoes?'<div class="fileacts">'+acoes+'</div>':''))
               : '')
@@ -5466,6 +5450,7 @@ window.__setBarraTema=function(cor){
     if((b=ov.querySelector('[data-abrir]')))       b.addEventListener('click', function(){ conectarArquivo(false); });
     if((b=ov.querySelector('[data-reconectar]')))  b.addEventListener('click', reconectarArquivo);
     if((b=ov.querySelector('[data-desconectar]'))) b.addEventListener('click', desconectarArquivo);
+    if((b=ov.querySelector('[data-proteger]')))b.addEventListener('click',protegerSincronizacao);
     if((b=ov.querySelector('[data-syncon]')))   b.addEventListener('click', function(){
       syncConectar(document.getElementById('sync_tok').value); });
     if((b=ov.querySelector('[data-syncpush]'))) b.addEventListener('click', function(){
@@ -5610,8 +5595,8 @@ window.__setBarraTema=function(cor){
     app=document.getElementById('app');
     app.innerHTML=
       '<div class="read-header"><header class="hero" id="hero"></header><div class="retomar-header-tools read-header-tools"><button type="button" class="retomar-sync-trigger" id="fileBtn"  data-sync-state="local" aria-label="Não conectado. Conecte para usar os mesmos dados nos seus aparelhos. Abrir sincronização." aria-busy="false" aria-haspopup="dialog" aria-controls="overlay"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .3-8A5.5 5.5 0 0 0 6.6 9a4.5 4.5 0 0 0 .4 9Z"/></svg></button><button type="button" class="retomar-settings-trigger" id="prefsBtn"  aria-label="Configurações" title="Configurações"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.5 2.5-1.4.8-2.4-.8-2.4 4.2 1.9 1.7v1.6l-1.9 1.7 2.4 4.2 2.4-.8 1.4.8L9 21h6l.5-2.5 1.4-.8 2.4.8 2.4-4.2-1.9-1.7v-1.6l1.9-1.7-2.4-4.2-2.4.8-1.4-.8L15 3Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>'
-      +'<div class="lembrete" id="lembrete" style="display:none"></div>'
       +document.getElementById('app-shortcuts-template').innerHTML
+      +'<div class="lembrete" id="lembrete" style="display:none"></div>'
       +'<div class="viewbar">'
         +'<div class="vswitch" id="vswitch">'
           +'<button data-v="subject" aria-pressed="false">'+svg(IC.list,15)+' Por matéria</button>'
