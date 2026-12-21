@@ -1262,7 +1262,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.35';
+  var APP_VERSAO = '0.36';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -4088,26 +4088,22 @@ window.__setBarraTema=function(cor){
   function closeModal(){
     var o=document.getElementById('overlay'); if(o) o.parentNode.removeChild(o);
     // devolve o foco para o botão que abriu o modal, se ele ainda existir
-    if(focoAnterior && document.contains(focoAnterior)){ try{ focoAnterior.focus(); }catch(e){} }
+    if(focoAnterior){globalThis.RetomarSuite.restoreUIFocus(focoAnterior);}
     focoAnterior=null;
+  }
+  function pedirFecharModal(){
+    var o=document.getElementById('overlay');
+    if(!globalThis.RetomarSuite.confirmCredentialDiscard(o))return false;
+    closeModal();return true;
   }
   var focoAnterior=null;
   /* Um modal precisa (a) receber o foco, (b) segurar o Tab dentro dele e
      (c) devolver o foco a quem o abriu. Sem isso, quem navega por teclado sai
      do modal sem perceber e fica preso no fundo da página. */
-  function focaveis(el){
-    return Array.prototype.filter.call(
-      el.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'),
-      function(n){ return n.offsetWidth>0 || n.offsetHeight>0 || n===document.activeElement; });
-  }
+  function focaveis(el){return globalThis.RetomarSuite.tabStops(el);}
   function prenderFoco(overlay){
-    overlay.addEventListener('keydown', function(e){
-      if(e.key!=='Tab') return;
-      var f=focaveis(overlay); if(!f.length) return;
-      var pri=f[0], ult=f[f.length-1];
-      if(e.shiftKey && document.activeElement===pri){ e.preventDefault(); ult.focus(); }
-      else if(!e.shiftKey && document.activeElement===ult){ e.preventDefault(); pri.focus(); }
-    });
+    var dialog=overlay.querySelector('[role="dialog"]')||overlay;
+    overlay.addEventListener('keydown',function(e){globalThis.RetomarSuite.trapDialogTab(e,dialog);});
   }
   /* Enter dentro de um modal não pode disparar a ação principal quando o foco
      está no Cancelar ou no X — era assim que o primeiro Enter de quem navega
@@ -4128,7 +4124,7 @@ window.__setBarraTema=function(cor){
     overlay.className='overlay'; overlay.id='overlay';
     overlay.innerHTML=html;
     app.appendChild(overlay);
-    overlay.addEventListener('mousedown', function(e){ if(e.target===overlay) closeModal(); });
+    overlay.addEventListener('mousedown', function(e){ if(e.target===overlay) pedirFecharModal(); });
     focoAnterior = (document.activeElement && document.activeElement!==document.body) ? document.activeElement : null;
     // o <h2> do cabeçalho nomeia o diálogo
     var cx=overlay.querySelector('.modal-head h2');
@@ -5418,8 +5414,8 @@ window.__setBarraTema=function(cor){
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
 
     var ov=buildOverlay(html);
-    ov.querySelector('[data-x]').addEventListener('click', closeModal);
-    ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    ov.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    ov.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     var b;
     if((b=ov.querySelector('[data-apagartudo]')))  b.addEventListener('click', apagarTudo);
     if((b=ov.querySelector('[data-novo]')))        b.addEventListener('click', function(){ conectarArquivo(true); });
@@ -5428,7 +5424,9 @@ window.__setBarraTema=function(cor){
     if((b=ov.querySelector('[data-desconectar]'))) b.addEventListener('click', desconectarArquivo);
     if((b=ov.querySelector('[data-proteger]')))b.addEventListener('click',protegerSincronizacao);
     if((b=ov.querySelector('[data-syncon]')))   b.addEventListener('click', function(){
-      syncConectar(document.getElementById('sync_tok').value,document.getElementById('sync_original').value); });
+      if(syncBusy)return;var tok=document.getElementById('sync_tok'),original=document.getElementById('sync_original');
+      if(!tok.value.trim()){syncConectar('','');return;}
+      var token=tok.value,chave=original.value;tok.value='';original.value='';syncConectar(token,chave); });
     if((b=ov.querySelector('[data-syncpush]'))) b.addEventListener('click', function(){
       syncEnviar(false).then(function(){ if(syncState==='on'){ closeModal(); renderAll(); } else abrirModalArquivo(); }); });
     if((b=ov.querySelector('[data-syncforce]')))b.addEventListener('click', function(){
@@ -5439,7 +5437,7 @@ window.__setBarraTema=function(cor){
     if((b=ov.querySelector('[data-syncoff]')))  b.addEventListener('click', function(){
       if(!confirm('Desconectar a sincronização deste aparelho?\n\nO progresso continua salvo aqui e a cópia na nuvem não é apagada.')) return;
       esqueceSync(); closeModal(); renderAll(); });
-    var tok=ov.querySelector('#sync_tok'); if(tok) tok.focus();
+    // O foco começa no botão Fechar; o teclado só abre ao tocar no campo.
   }
 
   // ---- export / import ----
@@ -5765,7 +5763,7 @@ window.__setBarraTema=function(cor){
 
     document.addEventListener('keydown', function(e){
       if(e.key==='Escape'){
-        if(modalOpen()){ closeModal(); return; }
+        if(modalOpen()){ pedirFecharModal(); return; }
         var changed=false;
         if(openMenuId!==null){ openMenuId=null; changed=true; }
         if(changed) renderMain();
