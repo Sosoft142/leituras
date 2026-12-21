@@ -52,15 +52,15 @@ try{
    await page.locator('[data-act="clearall"]').click();assert.equal(await page.locator('#fauthor').inputValue(),'');assert.equal(await page.locator('#q').inputValue(),'');await safeFocus(page,'fauthor');assert.equal(await page.locator('#activefilters').isVisible(),false);
   }else if(name==='leituras'){
    await visible(page,'#q');await geometry(page,'.suite-list-search');
-   await page.locator('[data-act="tagf"][data-t="Teoria"]').click();
+   await page.locator('#tagbar [data-act="tagf"][data-t="Teoria"]').click();
    await count(page,'#reading-filter-count','2 de 3 itens');
    await page.locator('#pend').click();await count(page,'#reading-filter-count','1 de 3 itens');
    await page.locator('#q').fill('arvore');await count(page,'#reading-filter-count','1 de 3 itens');
    await page.locator('#q').fill('inexistente');await count(page,'#reading-filter-count','0 de 3 itens');
-   await page.locator('#clearx').click();await count(page,'#reading-filter-count','1 de 3 itens');assert.equal(await page.locator('[data-t="Teoria"][data-act="tagf"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#pend').getAttribute('aria-pressed'),'true');await safeFocus(page,'q');
+   await page.locator('#clearx').click();await count(page,'#reading-filter-count','1 de 3 itens');assert.equal(await page.locator('#tagbar [data-t="Teoria"][data-act="tagf"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#pend').getAttribute('aria-pressed'),'true');await safeFocus(page,'q');
    await page.locator('#q').fill('inexistente');await count(page,'#reading-filter-count','0 de 3 itens');
    await page.screenshot({path:'qa/sync-header-output/list-filter-'+width+'.png'});
-   await page.locator('[data-act="clearsearch"]').click();assert.equal(await page.locator('#pend').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#q').inputValue(),'');assert.equal(await page.locator('[data-act="tagf"][data-t="Teoria"]').getAttribute('aria-pressed'),'false');await safeFocus(page,'pend');
+   await page.locator('[data-act="clearsearch"]').click();assert.equal(await page.locator('#pend').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#q').inputValue(),'');assert.equal(await page.locator('#tagbar [data-act="tagf"][data-t="Teoria"]').getAttribute('aria-pressed'),'false');await safeFocus(page,'pend');
    await page.locator('#q').fill('arvore');await count(page,'#reading-filter-count','1 de 3 itens');
    await page.locator('#reading-clear-filters').click();assert.equal(await page.locator('#reading-filter-summary').isVisible(),false);
   }else if(name==='concursos'){
