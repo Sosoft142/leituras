@@ -1263,7 +1263,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.37';
+  var APP_VERSAO = '0.38';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -3317,7 +3317,7 @@ window.__setBarraTema=function(cor){
   }
   function formularioTcc(titulo,campos,salvar){
     var overlay=buildOverlay('<div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>'+titulo+'</h2><button class="icon-btn" data-cancel aria-label="Fechar">'+svg(IC.x)+'</button></div>'+campos+'<div class="modal-foot"><button class="btn-ghost" data-cancel>Cancelar</button><button class="btn-wine" data-save>Salvar</button></div></div>');
-    overlay.querySelectorAll('[data-cancel]').forEach(function(b){b.addEventListener('click',closeModal);});
+    overlay.querySelectorAll('[data-cancel]').forEach(function(b){b.addEventListener('click',pedirFecharModal);});
     overlay.querySelector('[data-save]').addEventListener('click',function(){if(salvar()===false)return;closeModal();persist();renderAll();});
     var first=overlay.querySelector('input,textarea,select');if(first) first.focus();
     return overlay;
@@ -4100,7 +4100,7 @@ window.__setBarraTema=function(cor){
   }
   function pedirFecharModal(){
     var o=document.getElementById('overlay');
-    if(!globalThis.RetomarSuite.confirmCredentialDiscard(o))return false;
+    if(!RetomarSuite.confirmCredentialDiscard(o)||!RetomarSuite.confirmFormDiscard(o))return false;
     closeModal();return true;
   }
   var focoAnterior=null;
@@ -4117,9 +4117,7 @@ window.__setBarraTema=function(cor){
      por teclado adiava um texto sem querer. */
   function enterConfirma(overlay, acao){
     overlay.addEventListener('keydown', function(e){
-      if(e.key!=='Enter') return;
-      var alvo=e.target;
-      if(alvo && (alvo.tagName==='TEXTAREA' || alvo.tagName==='BUTTON' || alvo.tagName==='A')) return;
+      if(!RetomarSuite.isSubmitShortcut(e))return;
       e.preventDefault(); acao();
     });
   }
@@ -4131,6 +4129,7 @@ window.__setBarraTema=function(cor){
     overlay.className='overlay'; overlay.id='overlay';
     overlay.innerHTML=html;
     app.appendChild(overlay);
+    if(overlay.querySelector('[data-save]')){overlay.querySelector('.modal')?.classList.add('suite-editor');queueMicrotask(function(){if(overlay.isConnected)RetomarSuite.trackFormDraft(overlay);});}
     overlay.addEventListener('mousedown', function(e){ if(e.target===overlay) pedirFecharModal(); });
     focoAnterior = (document.activeElement && document.activeElement!==document.body) ? document.activeElement : null;
     // o <h2> do cabeçalho nomeia o diálogo
@@ -4295,7 +4294,7 @@ window.__setBarraTema=function(cor){
             return '<option value="'+k+'"'+(k===b.avalType?' selected':'')+'>'+esc(AVAL_TIPO[k])+'</option>'; }).join('')
         +'</select></div>'
       +'<div class="row-3"><div class="field"><label for="m_num">Nº <span id="numOpc" style="font-weight:400"></span></label><input id="m_num" type="number" min="0" value="'+v(b.number)+'"></div>'
-      +'<div class="field" style="grid-column:span 2"><label for="m_name">Nome do texto</label><input id="m_name" value="'+v(b.name)+'" placeholder="Ex.: A metrópole e a vida mental"><span class="err-msg" id="m_err" style="display:none">O nome do texto é obrigatório.</span></div></div>'
+      +'<div class="field" style="grid-column:span 2"><label for="m_name">Nome do texto (obrigatório)</label><input id="m_name" required aria-describedby="m_err" value="'+v(b.name)+'" placeholder="Ex.: A metrópole e a vida mental"><span class="err-msg" id="m_err" style="display:none">O nome do texto é obrigatório.</span></div></div>'
       +'<div class="field"><label for="m_orig">Título original (opcional)</label><input id="m_orig" value="'+v(b.originalTitle)+'" placeholder="Ex.: Die Großstädte und das Geistesleben"></div>'
       +'<div class="row-2"><div class="field"><label for="m_author">Autor</label><input id="m_author" value="'+v(b.author)+'" placeholder="Ex.: Georg Simmel"></div>'
       +'<div class="field"><label for="m_date">Data da aula</label><input id="m_date" type="date" value="'+v(b.classDate)+'" aria-describedby="m_date_lida">'
@@ -4319,8 +4318,8 @@ window.__setBarraTema=function(cor){
       +'</div>';
     var overlay=buildOverlay(html);
     var chosen=wireSwatches(overlay, b.color||'');
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', function(){ saveText(existing, chosen, kindAtual); });
     var rmT=overlay.querySelector('[data-remover]');
     if(rmT) rmT.addEventListener('click', function(){ deleteText(existing.id); });
@@ -4423,14 +4422,13 @@ window.__setBarraTema=function(cor){
     attProgresso();
 
     var nm=document.getElementById('m_name'); nm.focus();
-    nm.addEventListener('input', function(){ nm.classList.remove('invalid'); var em=document.getElementById('m_err'); if(em) em.style.display='none'; });
+    nm.addEventListener('input', function(){RetomarSuite.clearFieldError(nm);});
     enterConfirma(overlay, function(){ saveText(existing, chosen, kindAtual); });
   }
   function saveText(existing, chosen, kind){
     var g=function(id){ return document.getElementById(id).value; };
     var name=g('m_name').trim();
-    if(!name){ var el=document.getElementById('m_name'); el.classList.add('invalid');
-      var em=document.getElementById('m_err'); if(em) em.style.display=''; el.focus(); return; }
+    if(!name){RetomarSuite.setFieldError(document.getElementById('m_name'),'Informe o nome do texto.',{hintId:'m_err'});return;}
     var aval = kind==='aval';
     /* Campos escondidos ficam GUARDADOS, não apagados: antes, marcar
        "Avaliação" zerava autor, páginas e link em silêncio, e desmarcar não
@@ -4458,7 +4456,7 @@ window.__setBarraTema=function(cor){
     var modoHor = (b.schedule && String(b.schedule).trim()) ? 'codigo' : 'dias';
     var html='<div class="modal" role="dialog" aria-modal="true">'
       +'<div class="modal-head"><h2>'+(existing?'Editar matéria':'Nova matéria')+'</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
-      +'<div class="field"><label for="s_name">Nome da matéria</label><input id="s_name" value="'+v(b.name)+'" placeholder="Ex.: Sociologia Urbana"><span class="err-msg" id="s_err" style="display:none">O nome da matéria é obrigatório.</span></div>'
+      +'<div class="field"><label for="s_name">Nome da matéria (obrigatório)</label><input id="s_name" required aria-describedby="s_err" value="'+v(b.name)+'" placeholder="Ex.: Sociologia Urbana"><span class="err-msg" id="s_err" style="display:none">O nome da matéria é obrigatório.</span></div>'
       +'<div class="field"><label for="s_prof">Professor(a) (opcional)</label><input id="s_prof" value="'+v(b.professor)+'" placeholder="Ex.: Karl Marx da Silva"></div>'
       +'<div class="field"><span class="fake-label">Dias de aula</span>'
         +'<div class="segfield" role="radiogroup" aria-label="Como informar o horário">'
@@ -4503,8 +4501,8 @@ window.__setBarraTema=function(cor){
       +'</div>';
     var overlay=buildOverlay(html);
     var chosen=wireSwatches(overlay, b.color);
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', function(){ saveSubject(existing, chosen, function(){ return modoHor; }); });
     var rm=overlay.querySelector('[data-remover]');
     if(rm) rm.addEventListener('click', function(){ deleteSubject(existing.id); });
@@ -4559,14 +4557,13 @@ window.__setBarraTema=function(cor){
       d.classList.toggle('on', on);
     });
     var nm=document.getElementById('s_name'); nm.focus();
-    nm.addEventListener('input', function(){ nm.classList.remove('invalid'); var em=document.getElementById('s_err'); if(em) em.style.display='none'; });
+    nm.addEventListener('input', function(){RetomarSuite.clearFieldError(nm);});
     enterConfirma(overlay, function(){ saveSubject(existing, chosen, function(){ return modoHor; }); });
   }
   function saveSubject(existing, chosen, lerModo){
     var g=function(id){ return document.getElementById(id).value; };
     var name=g('s_name').trim();
-    if(!name){ var el=document.getElementById('s_name'); el.classList.add('invalid');
-      var em=document.getElementById('s_err'); if(em) em.style.display=''; el.focus(); return; }
+    if(!name){RetomarSuite.setFieldError(document.getElementById('s_name'),'Informe o nome da matéria.',{hintId:'s_err'});return;}
     var lim=num(g('s_lim')); if(lim==null||lim<0) lim=0;
     var ehTcc=!!document.getElementById('s_tcc').checked;
     /* O campo já mostrava "não reconheci" em vermelho, mas o Salvar aceitava
@@ -4678,8 +4675,8 @@ window.__setBarraTema=function(cor){
       adiarTexto(t, !!(cx && cx.checked), !!(cv && cv.checked));
       closeModal();
     }
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', confirmar);
     enterConfirma(overlay, confirmar);
   }
@@ -4788,8 +4785,8 @@ window.__setBarraTema=function(cor){
       var fase=tcc.fases.filter(function(f){return f.id===tcc.faseAtual;})[0];fase.nome=tcc.prazoLabel;fase.prazo=tcc.prazo;
       closeModal(); persist(); renderTcc();
     }
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', salvar);
     document.getElementById('c_tit').focus();
     enterConfirma(overlay, salvar);
@@ -4862,8 +4859,7 @@ window.__setBarraTema=function(cor){
     function salvar(){
       var g=function(id){ return document.getElementById(id).value; };
       var nome=g('e_name').trim();
-      if(!nome){ var el=document.getElementById('e_name'); el.classList.add('invalid');
-        var em=document.getElementById('e_err'); if(em) em.style.display=''; el.focus(); return; }
+      if(!nome){RetomarSuite.setFieldError(document.getElementById('e_name'),'Informe o nome da etapa.',{hintId:'e_err'});return;}
       /* O que ficou escrito no campo de adicionar, mas nao foi confirmado, ainda
          assim vale: e frustrante digitar, salvar e ver o item sumir. */
       var pend=document.getElementById('e_item_novo').value.trim();
@@ -4873,8 +4869,8 @@ window.__setBarraTema=function(cor){
       else tcc.etapas.push(normEtapa(dados));
       closeModal(); persist(); renderTcc();
     }
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', salvar);
     var rm=overlay.querySelector('[data-remover]');
     if(rm) rm.addEventListener('click', function(){
@@ -4920,8 +4916,8 @@ window.__setBarraTema=function(cor){
       else tcc.orientacoes.push(normOrient(dados));
       closeModal(); persist(); renderTcc();
     }
-    overlay.querySelector('[data-x]').addEventListener('click', closeModal);
-    overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    overlay.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    overlay.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     overlay.querySelector('[data-save]').addEventListener('click', salvar);
     var rm=overlay.querySelector('[data-remover]');
     if(rm) rm.addEventListener('click', function(){
@@ -5119,8 +5115,8 @@ window.__setBarraTema=function(cor){
       +'<h3 class="settings-group-title">Dados e sincronização</h3><button type="button" class="btn-ghost" id="p_sync">Gerenciar conexão</button>'
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
-    ov.querySelector('[data-x]').addEventListener('click', closeModal);
-    ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    ov.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    ov.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     document.getElementById('p_sync').addEventListener('click',abrirModalArquivo);
     document.getElementById('p_arquivos').addEventListener('click', abrirArquivos);
     var g=document.getElementById('p_grad');
@@ -5262,8 +5258,8 @@ window.__setBarraTema=function(cor){
 
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
-    ov.querySelector('[data-x]').addEventListener('click', closeModal);
-    ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    ov.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    ov.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
   }
 
   // ---- modal: semestres arquivados ----
@@ -5294,8 +5290,8 @@ window.__setBarraTema=function(cor){
       +lista
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
-    ov.querySelector('[data-x]').addEventListener('click', closeModal);
-    ov.querySelector('[data-cancel]').addEventListener('click', closeModal);
+    ov.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
+    ov.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     var btn=document.getElementById('arq_go');
     if(vivo) btn.addEventListener('click', function(){
       var nome=document.getElementById('arq_nome').value.trim() || periodoSugerido();
@@ -5582,7 +5578,7 @@ window.__setBarraTema=function(cor){
       +document.getElementById('app-shortcuts-template').innerHTML
       +'<div class="lembrete" id="lembrete" style="display:none"></div>'
       +'<div class="viewbar">'
-        +'<div class="vswitch" id="vswitch">'
+        +'<div class="vswitch" id="vswitch" data-suite-nav role="group" aria-label="Visualização">'
           +'<button data-v="subject" aria-pressed="false">'+svg(IC.list,15)+' Por matéria</button>'
           +'<button data-v="week" aria-pressed="false">'+svg(IC.cal,15)+' Cronograma</button>'
           +'<span class="vsep" id="vsep" aria-hidden="true"></span>'
@@ -5685,10 +5681,12 @@ window.__setBarraTema=function(cor){
       anunciar(sortDir==='asc'?'Ordem crescente':'Ordem decrescente');
     });
     themeBtn.addEventListener('click', function(){ dark=!dark; saveUI(); renderAll(); });
+    RetomarSuite.bindDirectionalGroup(document.getElementById('vswitch'),'button[data-v]');
     document.getElementById('vswitch').addEventListener('click', function(e){
       var b=e.target.closest('[data-v]'); if(!b) return;
-      view=b.getAttribute('data-v'); openMenuId=null; muralPaletaId=null;
+      var previous=view;view=b.getAttribute('data-v'); openMenuId=null; muralPaletaId=null;
       saveUI(); applyView(); renderMain();
+      if(previous!==view)RetomarSuite.animateView(view==='subject'?tw:(view==='week'?weekEl:tccEl));
     });
     document.getElementById('pend').addEventListener('click', function(){
       soPendentes=!soPendentes; saveUI(); renderPendBtn(); renderTagbar(); renderTable();
@@ -5818,7 +5816,7 @@ window.__setBarraTema=function(cor){
     });
 
     // Só preferências de tela: os dados já são salvos a cada alteração.
-    window.addEventListener('beforeunload', function(){ try{ saveUI(); }catch(e){} });
+    window.addEventListener('beforeunload', function(e){try{saveUI();}catch(err){}var o=document.getElementById('overlay');if(RetomarSuite.hasFormDraft(o)||RetomarSuite.hasCredentialDraft(o)){e.preventDefault();e.returnValue='';}});
     /* pagehide cobre o celular (fechar o app, trocar de aba), onde beforeunload
        muitas vezes nem dispara. */
     window.addEventListener('pagehide', function(){ try{ saveUI(); descarregarPendencias(); }catch(e){} });
