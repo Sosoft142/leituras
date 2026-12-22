@@ -586,6 +586,11 @@ body.com-teclado .app{padding-bottom:56vh;}
 .app.dark .hint.hint-erro{color:#d9958d;}
 .hint{font-size:11.5px; color:var(--faint); margin-top:-1px;}
 .modal-foot{display:flex; justify-content:flex-end; gap:9px; margin-top:8px;}
+/* Mantém as ações do editor acessíveis mesmo quando a validação desloca o foco. */
+@media(min-width:951px){
+  .modal.suite-editor{padding-bottom:0}
+  .modal.suite-editor .modal-foot{position:sticky;bottom:0;background:var(--card);z-index:3;margin:8px -22px 0;padding:12px 22px 16px;border-top:1.5px solid var(--line)}
+}
 /* Seletor de cor */
 .swatches{display:flex; flex-wrap:wrap; gap:7px;}
 .swatch{width:26px; height:26px; border-radius:8px; border:2px solid var(--card); cursor:pointer;
