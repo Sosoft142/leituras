@@ -15,6 +15,18 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{channel:'chrome'}),headless:true,args:['--no-sandbox']});
 try{
+ // Corrupted data is not a fresh installation. The app must not rewrite it on boot.
+ {
+  const context=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
+  const page=await context.newPage();page.on('dialog',d=>d.dismiss());
+  await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
+  await page.addInitScript(key=>localStorage.setItem(key,'{"broken":'),"tracker-leituras:v1");
+  await page.goto(origin,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('.retomar-sync-trigger')?.dataset.syncState==='error');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),"tracker-leituras:v1"),'{"broken":','preserve corrupt original exactly');
+  await context.close();
+ }
+
  for(const width of [1440,768,360,320]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'no-preference',serviceWorkers:'block'});
   await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
