@@ -1268,7 +1268,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.40';
+  var APP_VERSAO = '0.41';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -3952,6 +3952,10 @@ window.__setBarraTema=function(cor){
     var detail=naoSalva?'O navegador está recusando gravar. Exporte uma cópia.':kind==='error'?(syncMsg||'Confira a sincronização.'):kind==='local'?'Conecte para usar os mesmos dados nos seus aparelhos. '+t.txt+'.':kind==='pending'?'Alterações aguardam envio ou conferência.':kind==='syncing'?'Conferindo a nuvem.':'A cópia deste aparelho foi conferida.';
     var label = ({local:'Não conectado',pending:'Envio pendente',syncing:'Sincronizando',confirmed:'Sincronizado',error:'Sincronização não confirmada'})[kind];
     b.dataset.syncState=kind;
+    var dateLabel=connected&&syncAt?'Última sincronização confirmada neste aparelho: '+quandoTxt(syncAt):'Nenhuma sincronização confirmada neste aparelho.';
+    document.querySelectorAll('[data-suite-sync-date]').forEach(function(el){if(el.textContent!==dateLabel)el.textContent=dateLabel;});
+    var backupLabel=backupEm?'Última cópia: '+quandoTxt(backupEm):'Nenhuma cópia de segurança registrada.';
+    document.querySelectorAll('[data-suite-backup-date]').forEach(function(el){if(el.textContent!==backupLabel)el.textContent=backupLabel;});
     b.setAttribute('aria-busy',String(kind==='syncing'));
     b.setAttribute('aria-label',label+'. '+detail+' Abrir sincronização.');
     anunciar(label, true);
@@ -5086,7 +5090,8 @@ window.__setBarraTema=function(cor){
       +'<div class="modal-head"><h2 id="settings-dialog-title">Configurações</h2><button class="icon-btn" data-x aria-label="Fechar">'+svg(IC.x)+'</button></div>'
       +installPanel.html()
       +'<p class="settings-save-note">As alterações de configuração são salvas automaticamente.</p>'
-      +'<section class="suite-appearance" aria-labelledby="suite-appearance-title"><h3 class="settings-group-title" id="suite-appearance-title">Aparência</h3>'
+       +RetomarSuite.settingsCategory('appearance','Aparência','<section class="suite-appearance" aria-label="Aparência">'
+      +'<div class="field"><label for="p_theme">Tema</label><select id="p_theme"><option value="light"'+(!dark?' selected':'')+'>Claro</option><option value="dark"'+(dark?' selected':'')+'>Escuro</option></select></div>'
       +'<div class="field"><span class="fake-label">Cor de destaque</span>'
         +'<div class="acentos" role="radiogroup" aria-label="Cor de destaque">'
         +ACENTO_ORDEM.map(function(k){
@@ -5108,13 +5113,14 @@ window.__setBarraTema=function(cor){
         +'<option value="0"'+(!contornos?' selected':'')+'>Desligados</option></select>'
         +'<span class="hint">Contorna a avaliação na cor dela e o próximo texto na cor do status.</span>'
         +'<div class="pref-anel" id="anelDemo"></div></div>'
-      +'</section>'
-      +'<h3 class="settings-group-title">Preferências de leitura</h3>'
+      +'</section>','appearance')
+      +RetomarSuite.settingsCategory('reading','Preferências de leitura',''
       +'<div class="field"><label for="p_pace">Ritmo de leitura</label>'
         +'<select id="p_pace">'+[2,3,4,5].map(function(v){
             return '<option value="'+v+'"'+(pace===v?' selected':'')+'>'+v+' min por página</option>'; }).join('')
         +'</select><span class="hint">Usado para estimar quanto tempo falta de leitura.</span></div>'
-      +'<h3 class="settings-group-title">Organização do aplicativo</h3>'
+      )
+      +RetomarSuite.settingsCategory('organization','Organização do aplicativo',''
       +'<div class="row-2"><div class="field"><label for="p_titulo">Nome do app</label>'
         +'<input id="p_titulo" maxlength="60" value="'+esc(appCfg.titulo)+'" placeholder="Tracker de Leituras">'
         +'<span class="hint">Aparece no cabeçalho, na aba do navegador e no atalho da tela de início.</span></div>'
@@ -5128,18 +5134,30 @@ window.__setBarraTema=function(cor){
       +'<div class="field"><label for="p_tccnome">Como chamar</label>'
         +'<input id="p_tccnome" maxlength="24" value="'+esc(rotuloTcc())+'" placeholder="TCC">'
         +'<span class="hint">TCC, monografia, dissertação, tese…</span></div></div>'
-      +'<h3 class="settings-group-title">Semestres</h3>'
+      )
+      +RetomarSuite.settingsCategory('semesters','Semestres',''
       +'<div class="zona-semestre"><div><b>Fechar o semestre</b>'
         +'<span class="hint">Guarda tudo o que está aqui e deixa a mesa limpa para o próximo. Nada é apagado.</span></div>'
         +'<button class="btn-ghost" id="p_arquivos">'+svg(IC.pasta,15)+' Semestres'
         +(arquivos.length?' <b>('+arquivos.length+')</b>':'')+'</button></div>'
-      +'<h3 class="settings-group-title">Dados e sincronização</h3><button type="button" class="btn-ghost" id="p_sync">Gerenciar conexão</button>'
+      )
+      +RetomarSuite.settingsCategory('sync','Dados e sincronização',RetomarSuite.settingsSyncSummary(syncToken&&gistId&&syncAt?'Última sincronização confirmada neste aparelho: '+quandoTxt(syncAt):'')
+      +'<button type="button" class="btn-ghost" id="p_sync">Gerenciar conexão</button>'
+      +'<h3 class="suite-backup-heading">Cópia de segurança neste aparelho</h3><div class="suite-backup-actions"><button type="button" class="btn-ghost" id="p_backup">'+svg(IC.down,15)+' Baixar backup</button><button type="button" class="btn-ghost" id="p_restore">'+svg(IC.up,15)+' Restaurar backup</button></div>'
+      +'<p class="hint" data-suite-backup-date>'+(backupEm?'Última cópia: '+esc(quandoTxt(backupEm)):'Nenhuma cópia de segurança registrada.')+'</p><details><summary>Onde meus dados ficam?</summary><p class="hint">Os dados são salvos neste navegador. A conexão com o GitHub mantém uma cópia criptografada. O backup JSON contém dados legíveis; guarde-o em local seguro.</p></details>','sync')
+      +RetomarSuite.settingsCategory('help','Ajuda','<button type="button" class="btn-ghost" id="p_help">Como usar</button>','help')
+      +'<p class="suite-version">Leituras · Versão '+esc(APP_VERSAO)+'</p>'
       +'<div class="modal-foot"><button class="btn-ghost" data-cancel>Fechar</button></div></div>';
     var ov=buildOverlay(html);
     ov.querySelector('[data-x]').addEventListener('click', pedirFecharModal);
     ov.querySelector('[data-cancel]').addEventListener('click', pedirFecharModal);
     document.getElementById('p_sync').addEventListener('click',abrirModalArquivo);
+    document.getElementById('p_backup').addEventListener('click',function(){doExport();renderFileBtn();});
+    document.getElementById('p_restore').addEventListener('click',function(){importFile.click();});
+    document.getElementById('p_help').addEventListener('click',abrirAjuda);
+    renderFileBtn();RetomarSuite.updateSettingsSync();
     document.getElementById('p_arquivos').addEventListener('click', abrirArquivos);
+    document.getElementById('p_theme').addEventListener('change',function(e){dark=e.target.value==='dark';saveUI();renderAll();ov.querySelectorAll('.acento[data-acento]').forEach(function(btn){var color=ACENTOS[btn.dataset.acento],dot=btn.querySelector('.ac-bola');if(color&&dot)dot.style.background=(dark?color.e:color.c)[0];});pintarDemo();});
     var g=document.getElementById('p_grad');
     g.addEventListener('change', function(){
       gradiente = g.value==='1'; saveUI(); renderMain();

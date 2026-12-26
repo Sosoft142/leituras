@@ -137,6 +137,10 @@ try{
   }
 
   // Etapa 3: aparência na janela/página real, sem modificar configurações.
+  const category=page.locator('.suite-category[data-suite-category="appearance"]');await category.locator(':scope > summary').click();
+  const syncCategory=page.locator('.suite-category[data-suite-category="sync"]');await syncCategory.locator(':scope > summary').click();
+  assert.ok(await syncCategory.locator('[data-suite-sync-label]').isVisible());assert.ok(await syncCategory.locator('#p_backup').isVisible());assert.ok(await syncCategory.locator('#p_restore').isVisible());
+  assert.ok(await page.locator('.suite-version').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const appearance=page.locator('.suite-appearance');
   await appearance.waitFor({state:'visible'});
   assert.equal(await appearance.evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'16px');
@@ -156,6 +160,7 @@ try{
   await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
   assert.equal(dialogs.length,0,'preferências salvas não devem pedir descarte');
   await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+  await page.locator('.suite-category[data-suite-category="appearance"] > summary').click();
   const gradient=page.locator('#p_grad');const oldValue=await gradient.inputValue(),newValue=oldValue==='1'?'0':'1';
   await gradient.selectOption(newValue);await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
   assert.equal(dialogs.length,0,'Voltar não pede descarte de preferência salva');
@@ -175,6 +180,7 @@ try{
   if(width===768){
    await page.locator('#theme').click();
    await gear.click();await page.locator('.suite-settings').waitFor({state:'visible'});
+   await page.locator('.suite-category[data-suite-category="appearance"] > summary').click();
    await page.screenshot({path:'qa/sync-header-output/dark-settings.png',animations:'disabled'});
    await page.goBack();await page.locator('.suite-settings').waitFor({state:'hidden'});
    await context.route('https://api.github.com/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{"message":"fixture expired"}'}));
