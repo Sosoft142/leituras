@@ -1268,7 +1268,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.39';
+  var APP_VERSAO = '0.40';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -2012,8 +2012,11 @@ window.__setBarraTema=function(cor){
     if(!f || typeof f.content!=='string') return null;
     try{ return JSON.parse(f.content); }catch(e){ return null; }
   }
-  function corpoDoGist(){
-    var files={}; files[GIST_FILE]={content:JSON.stringify(payload(),null,2)};
+  var BASE_KEY=SYNC_KEY+':base-v1', syncMerge=globalThis.RetomarSuite;
+  function rememberSyncBase(p){return syncMerge.rememberBase(localStorage,BASE_KEY,gistId,p);}
+  function loadSyncBase(){return syncMerge.readBase(localStorage,BASE_KEY,gistId,lastSyncedAt);}
+  function corpoDoGist(value=payload()){
+    var files={}; files[GIST_FILE]={content:JSON.stringify(value,null,2)};
     return {description:gistDesc(), files:files};
   }
   /* Um payload completo tem as duas listas. VAZIAS é um estado legítimo: é
@@ -2036,7 +2039,7 @@ window.__setBarraTema=function(cor){
     dataUpdatedAt=obj.updatedAt||nowISO();
     ajustarMateriaAtual();
     if(!persist({noStamp:true, noSync:true})){subjects=previous.subjects;texts=previous.texts;tcc=previous.tcc;appCfg=previous.cfg;arquivos=previous.arquivos;dataUpdatedAt=previous.at;currentSubjectId=previous.subject;aplicarCfgNaPagina();return false;}
-    lastSyncedAt=dataUpdatedAt; syncAt=nowISO(); saveSync();
+    rememberSyncBase(obj); lastSyncedAt=dataUpdatedAt; syncAt=nowISO(); saveSync();
     return true;
   }
   function syncFalhou(e){
@@ -2057,16 +2060,19 @@ window.__setBarraTema=function(cor){
          DESLIGAVA a checagem e o envio sobrescrevia tudo em silêncio. Agora o
          desconhecido também vira conflito. */
       var desconhecido = !lastSyncedAt && remotoAt && remotoAt!==dataUpdatedAt;
-      if(!forcar && (!remotoAt || desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt))){
-        syncState='conflito'; syncBusy=false;
-        syncMsg='Este aparelho e a nuvem têm versões diferentes.';
-        renderFileBtn();
-        return;
-      }
-      var body=corpoDoGist(), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
+      var local=JSON.parse(JSON.stringify(payload())),target=local,combined=false,base=loadSyncBase();
+      if(!forcar && (!remotoAt || desconhecido || (lastSyncedAt && remotoAt!==lastSyncedAt)||(base&&!syncMerge.sameSnapshot(base,remoto)))){
+        if(!base||modalOpen()){syncState='conflito'; syncBusy=false;syncMsg='Versões diferentes sem referência segura ou formulário aberto.';renderFileBtn();return;}
+        try{target=syncMerge.mergeSnapshots(base,local,remoto);combined=true;}catch(e){syncState='conflito';syncBusy=false;syncMsg=e.message;renderFileBtn();return;}
+      }else if(!forcar&&remotoAt===lastSyncedAt)rememberSyncBase(remoto);
+      var body=corpoDoGist(target), sentAt=target.updatedAt;
       return gh('/gists/'+gistId, {method:'PATCH', body:body}).then(function(){
         if(tokenInicial!==syncToken||gistInicial!==gistId)return;
-        lastSyncedAt=sentAt; syncAt=nowISO(); saveSync();
+        if(combined){
+          if(JSON.stringify(payload())!==JSON.stringify(local)||modalOpen()||naoSalva){syncState='on';syncBusy=false;syncChecked=false;agendarSync();return;}
+          if(!aplicarRemoto(target))throw Error('Não foi possível salvar a combinação local.');
+          renderAll();
+        }else{rememberSyncBase(target);lastSyncedAt=sentAt;syncAt=nowISO();saveSync();}
         syncState='on'; syncMsg=''; syncBusy=false; syncChecked=true; renderFileBtn();
         if(dataUpdatedAt!==sentAt) agendarSync();
       });
@@ -2107,9 +2113,10 @@ window.__setBarraTema=function(cor){
       if(!payloadCompleto(remoto)) throw new Error('A cópia na nuvem está incompleta — nada foi baixado.');
       var remotoAt=(remoto&&remoto.updatedAt)||'';
       var localMudou = (!lastSyncedAt&&temConteudoVivo()) || !!(dataUpdatedAt&&lastSyncedAt&&dataUpdatedAt!==lastSyncedAt);
-      var remotoMudou = !lastSyncedAt || remotoAt!==lastSyncedAt;
+      var base=loadSyncBase(), remotoMudou = !lastSyncedAt || remotoAt!==lastSyncedAt || !!(base&&!syncMerge.sameSnapshot(base,remoto));
       syncBusy=false;
       if(remotoMudou && (localMudou||dataUpdatedAt!==marcaInicial||modalOpen())){
+        if(loadSyncBase()&&!modalOpen())return syncEnviar(false);
         syncState='conflito'; syncMsg='Este aparelho e a nuvem têm versões diferentes.';
         renderFileBtn(); return;
       }
@@ -2120,6 +2127,7 @@ window.__setBarraTema=function(cor){
         syncState='erro'; syncMsg='A cópia na nuvem está incompleta — nada foi baixado.';
         renderFileBtn(); return;
       }
+      rememberSyncBase(remoto);
       if(localMudou) return syncEnviar(false);
       syncAt=nowISO(); syncChecked=true; saveSync(); renderFileBtn();
     }).catch(syncFalhou);
@@ -2154,7 +2162,7 @@ window.__setBarraTema=function(cor){
       var body=Object.assign({public:false},corpoDoGist()), sentAt=JSON.parse(body.files[GIST_FILE].content).updatedAt;
       return gh('/gists', {method:'POST', body:body})
         .then(function(g){
-          gistId=g.id; lastSyncedAt=sentAt; syncAt=nowISO();
+          gistId=g.id; rememberSyncBase(JSON.parse(body.files[GIST_FILE].content)); lastSyncedAt=sentAt; syncAt=nowISO();
           syncState='on'; syncBusy=false; syncChecked=true; saveSync();
           if(dataUpdatedAt!==sentAt) agendarSync();
           closeModal(); renderAll();
@@ -2459,7 +2467,7 @@ window.__setBarraTema=function(cor){
      opts.noSync : não agenda envio (evita eco quando o dado VEIO da nuvem) */
   function persist(opts){
     opts=opts||{};
-    if(!opts.noStamp) dataUpdatedAt=nowISO();
+    if(!opts.noStamp) dataUpdatedAt=new Date(Math.max(Date.now(),(Date.parse(dataUpdatedAt)||0)+1)).toISOString();
     try{
       if(storageBlocked || localStorage.getItem(STORAGE_KEY)!==rawLocal){storageBlocked=true;throw Error('Origem bloqueada ou alterada em outra aba');}
       var serialized=JSON.stringify({updatedAt:dataUpdatedAt, cfg:appCfg, subjects:subjects, texts:texts, tcc:tcc, arquivos:arquivos});
