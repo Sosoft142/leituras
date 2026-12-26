@@ -1268,7 +1268,7 @@ window.__setBarraTema=function(cor){
   /* Sobe 0.01 a cada versão entregue. Aparece no rodapé, junto dos atalhos. */
   /* O tracker deixou de ser um app de uma pessoa só e virou um que qualquer
      estudante configura: a contagem recomeça do zero aqui, em V0.1. */
-  var APP_VERSAO = '0.38';
+  var APP_VERSAO = '0.39';
   var STORAGE_KEY = 'tracker-leituras:v1';
   var UI_KEY      = 'tracker-leituras:ui';
 
@@ -1548,7 +1548,7 @@ window.__setBarraTema=function(cor){
   var openMenuId=null;
   var menuScroll={x:0,y:0};   // posição da página quando o menu de status abriu
   var menuPorTeclado=false;   // abriu pelo Enter/Espaço: o foco entra no menu
-  var storageWarned=false, naoSalva=false, avisoSalvar=false;
+  var storageWarned=false, naoSalva=false, avisoSalvar=false, rawLocal=null, storageBlocked=false;
   /* Quando a pessoa baixou uma cópia pela última vez, e até quando ela pediu
      para não ser lembrada. Ficam nas preferências de tela: são deste aparelho. */
   var backupEm='', lembreteAdiado='';
@@ -2034,7 +2034,7 @@ window.__setBarraTema=function(cor){
     if(Array.isArray(obj.arquivos)) arquivos=normArquivos(obj.arquivos);
     dataUpdatedAt=obj.updatedAt||nowISO();
     ajustarMateriaAtual();
-    persist({noStamp:true, noSync:true});
+    if(!persist({noStamp:true, noSync:true}))return false;
     lastSyncedAt=dataUpdatedAt; syncAt=nowISO(); saveSync();
     return true;
   }
@@ -2200,7 +2200,7 @@ window.__setBarraTema=function(cor){
   function payload(){ return {versao:1, updatedAt:dataUpdatedAt, cfg:appCfg, subjects:subjects, texts:texts, tcc:tcc, arquivos:arquivos}; }
 
   function escreverArquivo(){
-    if(fileState!=='on' || !fileHandle) return Promise.resolve();
+    if(storageBlocked || fileState!=='on' || !fileHandle) return Promise.resolve();
     return fileHandle.createWritable().then(function(w){
       return w.write(JSON.stringify(payload(),null,2)).then(function(){ return w.close(); });
     }).then(function(){
@@ -2221,9 +2221,10 @@ window.__setBarraTema=function(cor){
      mais nova do que a daqui. */
   function ouvirOutrasAbas(){
     window.addEventListener('storage', function(e){
-      if(!e || e.key!==STORAGE_KEY || !e.newValue) return;
+      if(!e || e.key!==STORAGE_KEY || e.newValue===rawLocal) return;
+      if(storageBlocked || naoSalva || !e.newValue){storageBlocked=true;naoSalva=true;renderFileBtn();return;}
       var obj=null; try{ obj=JSON.parse(e.newValue); }catch(err){ return; }
-      if(!payloadCompleto(obj)) return;
+      if(!payloadCompleto(obj)){storageBlocked=true;naoSalva=true;renderFileBtn();return;}
       if(obj.updatedAt && dataUpdatedAt && obj.updatedAt<=dataUpdatedAt) return;
       // aplica sem recarimbar e sem reenviar: o dado veio de dentro do navegador
       var d=normalizarTudo(obj.subjects, obj.texts);
@@ -2231,7 +2232,7 @@ window.__setBarraTema=function(cor){
       tcc=tccRecebido(obj, tcc);
       if(obj.cfg && typeof obj.cfg==='object' && !Array.isArray(obj.cfg)){ appCfg=normCfg(obj.cfg); aplicarCfgNaPagina(); }
       if(Array.isArray(obj.arquivos)) arquivos=normArquivos(obj.arquivos);
-      dataUpdatedAt=obj.updatedAt||dataUpdatedAt;
+      dataUpdatedAt=obj.updatedAt||dataUpdatedAt; rawLocal=e.newValue;
       ajustarMateriaAtual();
       closeModal();
       renderAll();
@@ -2377,7 +2378,7 @@ window.__setBarraTema=function(cor){
   // ---- persistence ----
   function load(){
     var payload=null;
-    try{ var raw=localStorage.getItem(STORAGE_KEY); if(raw) payload=JSON.parse(raw); }catch(e){}
+    try{ rawLocal=localStorage.getItem(STORAGE_KEY); if(rawLocal!==null){payload=JSON.parse(rawLocal);if(!payloadCompleto(payload))throw Error('Formato inválido');} }catch(e){storageBlocked=true;naoSalva=true;payload=null;}
     /* "Zero matérias" não é "nunca usou o app". Só a AUSÊNCIA de payload salvo
        autoriza semear — senão apagar a última matéria fazia o seed ressuscitar
        por cima de tudo, TCC incluído. */
@@ -2406,8 +2407,8 @@ window.__setBarraTema=function(cor){
          migração do TCC voltava a rodar em todo boot e convertia em "matéria do
          trabalho final" uma matéria que a pessoa acabou de criar chamada
          "Monografia" — que então sumia da faixa. */
-      try{ localStorage.setItem('tracker-leituras:tcc-v1','1');
-           localStorage.setItem('tracker-leituras:faltas-v1','1'); }catch(e){}
+      try{ if(!storageBlocked){localStorage.setItem('tracker-leituras:tcc-v1','1');
+           localStorage.setItem('tracker-leituras:faltas-v1','1');} }catch(e){}
     }
     aplicarCfgNaPagina();
   }
@@ -2415,6 +2416,7 @@ window.__setBarraTema=function(cor){
      aba TCC. A matéria em si continua guardada (com os textos e o link do
      Drive), só some da faixa de matérias e aparece dentro da aba. */
   function migrarTcc(){
+    if(storageBlocked)return;
     var KEY='tracker-leituras:tcc-v1';
     var jaFez=false;
     try{ jaFez=!!localStorage.getItem(KEY); }catch(e){ return; }
@@ -2440,6 +2442,7 @@ window.__setBarraTema=function(cor){
      desta versão. Práticas de Pesquisa 1 (orientação) não tem chamada, então
      entra com o controle desligado. Nenhuma falta é criada. */
   function migrarFaltas(){
+    if(storageBlocked)return;
     var KEY='tracker-leituras:faltas-v1';
     try{ if(localStorage.getItem(KEY)) return; }catch(e){ return; }
     var mexeu=false;
@@ -2457,7 +2460,11 @@ window.__setBarraTema=function(cor){
     opts=opts||{};
     if(!opts.noStamp) dataUpdatedAt=nowISO();
     try{
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({updatedAt:dataUpdatedAt, cfg:appCfg, subjects:subjects, texts:texts, tcc:tcc, arquivos:arquivos}));
+      if(storageBlocked || localStorage.getItem(STORAGE_KEY)!==rawLocal){storageBlocked=true;throw Error('Origem bloqueada ou alterada em outra aba');}
+      var serialized=JSON.stringify({updatedAt:dataUpdatedAt, cfg:appCfg, subjects:subjects, texts:texts, tcc:tcc, arquivos:arquivos});
+      localStorage.setItem(STORAGE_KEY,serialized);
+      if(localStorage.getItem(STORAGE_KEY)!==serialized)throw Error('Gravação não confirmada');
+      rawLocal=serialized;
       /* Marca de quando a última gravação DEU CERTO. Enquanto ela estiver
          atrás do relógio, o app não pode seguir dizendo "salvo neste navegador". */
       naoSalva=false; storageWarned=false;
@@ -2465,9 +2472,9 @@ window.__setBarraTema=function(cor){
       avisoSalvar=false;
       agendarEscrita();
       if(!opts.noSync) agendarSync();
+      return true;
     }catch(e){
-      agendarEscrita();
-      if(!opts.noSync) agendarSync();
+      if(!storageBlocked)agendarEscrita();
       naoSalva=true;
       if(!avisoSalvar){ avisoSalvar=true; renderFileBtn(); }
       /* fileState só vira "precisa" ~400 ms depois, quando a escrita no arquivo
@@ -5450,8 +5457,8 @@ window.__setBarraTema=function(cor){
 
   // ---- export / import ----
   function stamp(){ var d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
-  function downloadJson(data, filename){
-    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  function downloadJson(data, filename, raw=false){
+    var blob=new Blob([raw?data:JSON.stringify(data,null,2)],{type:'application/json'});
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a'); a.href=url; a.download=filename;
     document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
@@ -5462,6 +5469,7 @@ window.__setBarraTema=function(cor){
   /* Tocar em Exportar e não ver nada acontecer parece falha: no celular o
      download some numa barrinha do navegador. Aqui a confirmação é da tela. */
   function doExport(){
+    if(storageBlocked && rawLocal!==null)downloadJson(rawLocal,'tracker-leituras-original-'+stamp()+'.json',true);
     downloadJson(payload(), 'tracker-leituras-'+stamp()+'.json');
     backupEm=nowISO(); saveUI(); renderLembrete();
     avisoNaTela('Cópia de segurança baixada. Convém guardar o arquivo em local seguro.');
@@ -5538,7 +5546,7 @@ window.__setBarraTema=function(cor){
       /* Trocar as matérias mantendo os textos antigos deixaria todos eles órfãos:
          apontando para matérias que não existem mais, invisíveis na lista e
          somados no topo da página. Um backup de verdade sempre traz a chave. */
-      if(!temChave(obj,'texts')){
+      if(!Array.isArray(obj.texts)){
         alert('Este arquivo tem as matérias mas não a lista de textos.\n\nNão parece um backup completo deste tracker, então nada foi alterado.');
         return; }
       var levaTcc = Object.prototype.hasOwnProperty.call(obj,'tcc');
@@ -5547,6 +5555,7 @@ window.__setBarraTema=function(cor){
         +'.\n\nO que está aqui agora: '+conta(subjects.length,'matéria','matérias')+' e '+conta(texts.length,'leitura','leituras')+'.'
         +'\nO que vem do arquivo: '+conta(obj.subjects.length,'matéria','matérias')+' e '+conta(obj.texts.length,'leitura','leituras')+'.'
         +'\n\nUm backup do estado atual será baixado antes. Continuar?')) return;
+      if(storageBlocked){try{if(localStorage.getItem(STORAGE_KEY)!==rawLocal)throw Error('Outra aba alterou os dados; recarregue antes de importar.');if(rawLocal!==null){downloadJson(rawLocal,'tracker-leituras-original-'+stamp()+'.json',true);localStorage.setItem(STORAGE_KEY+':recovery',rawLocal);if(localStorage.getItem(STORAGE_KEY+':recovery')!==rawLocal)throw Error('Não foi possível preservar o original.');}storageBlocked=false;}catch(e){alert(e.message);return;}}
       downloadJson(payload(), 'backup-antes-de-importar-'+stamp()+'.json');
       var d=normalizarTudo(obj.subjects, temChave(obj,'texts')?obj.texts:texts);
       subjects=d.subjects; texts=d.texts;
@@ -5559,7 +5568,8 @@ window.__setBarraTema=function(cor){
       currentSubjectId=null; ajustarMateriaAtual();
       query=''; fTag=''; searchInput.value=''; clearX.style.display='none';
       closeModal();
-      persist(); renderAll();
+      var saved=persist(); renderAll();
+      if(!saved)return;
       alert('Importado: '+conta(subjects.length,'matéria','matérias')+' e '+conta(texts.length,'leitura','leituras')+'.');
     };
     reader.readAsText(file);
