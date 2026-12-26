@@ -2023,7 +2023,8 @@ window.__setBarraTema=function(cor){
     return !!obj && typeof obj==='object' && Array.isArray(obj.subjects) && Array.isArray(obj.texts);
   }
   function aplicarRemoto(obj){
-    if(!payloadCompleto(obj)) return false;
+    if(!payloadCompleto(obj) || storageBlocked || naoSalva) return false;
+    var previous={subjects:subjects,texts:texts,tcc:tcc,cfg:appCfg,arquivos:arquivos,at:dataUpdatedAt,subject:currentSubjectId};
     var d=normalizarTudo(obj.subjects, obj.texts);
     subjects=d.subjects; texts=d.texts;
     tcc=tccRecebido(obj, tcc);
@@ -2034,7 +2035,7 @@ window.__setBarraTema=function(cor){
     if(Array.isArray(obj.arquivos)) arquivos=normArquivos(obj.arquivos);
     dataUpdatedAt=obj.updatedAt||nowISO();
     ajustarMateriaAtual();
-    if(!persist({noStamp:true, noSync:true}))return false;
+    if(!persist({noStamp:true, noSync:true})){subjects=previous.subjects;texts=previous.texts;tcc=previous.tcc;appCfg=previous.cfg;arquivos=previous.arquivos;dataUpdatedAt=previous.at;currentSubjectId=previous.subject;aplicarCfgNaPagina();return false;}
     lastSyncedAt=dataUpdatedAt; syncAt=nowISO(); saveSync();
     return true;
   }
@@ -2222,7 +2223,7 @@ window.__setBarraTema=function(cor){
   function ouvirOutrasAbas(){
     window.addEventListener('storage', function(e){
       if(!e || e.key!==STORAGE_KEY || e.newValue===rawLocal) return;
-      if(storageBlocked || naoSalva || !e.newValue){storageBlocked=true;naoSalva=true;renderFileBtn();return;}
+      if(storageBlocked || naoSalva || modalOpen() || !e.newValue){storageBlocked=true;naoSalva=true;renderFileBtn();return;}
       var obj=null; try{ obj=JSON.parse(e.newValue); }catch(err){ return; }
       if(!payloadCompleto(obj)){storageBlocked=true;naoSalva=true;renderFileBtn();return;}
       if(obj.updatedAt && dataUpdatedAt && obj.updatedAt<=dataUpdatedAt) return;
