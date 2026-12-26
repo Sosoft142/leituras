@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.39.0",
   "scripts": {
-    "test": "node --test qa/protected-sync.test.mjs",
+    "test": "node --test qa/protected-sync.test.mjs qa/offline.test.mjs",
     "test:browser": "node qa/sync-header-browser.mjs",
     "verify": "node scripts/verify.mjs"
   },
